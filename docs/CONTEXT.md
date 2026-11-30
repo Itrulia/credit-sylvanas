@@ -36,7 +36,8 @@ house and item (rewritten only on change) plus the first snapshot of each UTC da
 - All prices in **copper** (1g = 100s = 10,000c). `updatedAt` is identical per file = upstream scan time.
 - **Forever "realms" are its rulesets** (found 2026-11-30): TSM's realm files are `pvp`, `normal`, `roleplay` and
   `roleplay-pvp`, each `-alliance`/`-horde`, one auction house each. Realm-level features are driven by ONE typed list
-  `src/config/realms.ts` holding those four per region, ingested once a day.
+  `src/config/realms.ts` holding those four per region, fetched every 3 hours (each new file archived in R2) with one
+  scan per UTC day written to D1.
   Each entry: `{ region, slug, name, ruleset: 'normal' | 'pvp' | 'rp' | 'rp-pvp' }`; factions alliance+horde.
   When the list is empty, realm/faction/ruleset UI shows a clear, honest empty state; region views work fully.
 - Fixtures (tiny samples, for tests only): `src/server/__fixtures__/*.csv`.

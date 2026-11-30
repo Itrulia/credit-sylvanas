@@ -20,8 +20,9 @@ are `us`, `eu`, `kr` and `tw`. Forever has no pets or commodities files.
   realm files after the ruleset: `pvp`, `normal`, `roleplay` and
   `roleplay-pvp`, each with `-alliance` and `-horde`, in EU and NA (found on
   2026-11-30 with HEAD requests). They are the entries of
-  `src/config/realms.ts`. Ingest them once a day (`REALM_CRON`): the files
-  refresh about every 3 hours, but every scan stores all rows.
+  `src/config/realms.ts`. They refresh about every 3 hours; `REALM_CRON`
+  fetches each refresh once, archives it in R2 and writes D1 rows only for
+  the first scan of each UTC day.
 
 ### Terms (must follow)
 

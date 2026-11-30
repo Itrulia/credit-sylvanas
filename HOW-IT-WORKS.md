@@ -35,9 +35,9 @@ house. Blizzard is credited where these listings appear.
 - **TSM region files:** checked every hour at minute 50. TSM publishes EU
   and NA at different times of day, so a new file is picked up within an
   hour. When nothing changed, nothing is downloaded.
-- **TSM ruleset files:** fetched once a day. TSM refreshes them every few
-  hours, but storing every refresh would outgrow the database plan, and the
-  live lowest prices come from Blizzard anyway.
+- **TSM ruleset files:** fetched every 3 hours, as often as TSM refreshes
+  them. Every file is archived; the price history keeps the first one of
+  each day, because storing every refresh would outgrow the database plan.
 - **Auction houses:** checked every 5 minutes. Blizzard refreshes each house
   about once an hour, so a new snapshot shows up on the site within a few
   minutes of Blizzard publishing it.

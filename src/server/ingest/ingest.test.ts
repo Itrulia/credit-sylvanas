@@ -500,6 +500,56 @@ describe('runIngest', () => {
     })
   })
 
+  it('archives every ruleset scan but stores rows for the first scan of a day only', async () => {
+    const realms = [
+      { region: 'us', slug: 'daily', name: 'Daily', ruleset: 'pvp' },
+    ] as const
+    const scan = (iso: string) =>
+      realmCsv.replaceAll('1970-03-03T08:58:00Z', iso)
+    const files: Parameters<typeof stubFetch>[0] = {}
+    const fetchFn = stubFetch(files)
+    const run = async (iso: string, etag: string) => {
+      files['forever/us/realm/daily-alliance/items.csv'] = {
+        body: scan(iso),
+        etag,
+      }
+      const [result] = await runIngest(db, archive, fetchFn, {
+        kind: 'realm',
+        now: NOW,
+        realms,
+      })
+      return result
+    }
+    const scans = () =>
+      db
+        .prepare(
+          `SELECT DISTINCT updated_at FROM realm_snapshots WHERE realm = 'daily' ORDER BY 1`,
+        )
+        .all<{ updated_at: number }>()
+        .then((r) => r.results.map((x) => x.updated_at))
+
+    expect((await run('2026-11-21T08:58:00Z', '"1"')).status).toBe('imported')
+    const later = await run('2026-11-21T11:58:00Z', '"2"')
+    expect(later).toMatchObject({ status: 'skipped', reason: 'archived only' })
+    expect((await run('2026-11-22T02:58:00Z', '"3"')).status).toBe('imported')
+
+    expect(await scans()).toEqual([
+      Date.parse('2026-11-21T08:58:00Z') / 1000,
+      Date.parse('2026-11-22T02:58:00Z') / 1000,
+    ])
+    // every scan is in R2, and the archived-only one is logged with its key
+    const keys = (
+      await env.ARCHIVE.list({ prefix: 'forever/us/realm/daily-alliance/' })
+    ).objects.map((o) => o.key)
+    expect(keys).toHaveLength(3)
+    const logged = (await imports()).find((r) => r.reason === 'archived only')
+    expect(logged).toMatchObject({
+      r2_key:
+        'forever/us/realm/daily-alliance/items/2026-11-21T11:58:00Z.csv.gz',
+      etag: '"2"',
+    })
+  })
+
   it('never removes rows: no such statement anywhere in ingest', () => {
     const word = ['DEL', 'ETE'].join('')
     const sources = import.meta.glob('./*.ts', {

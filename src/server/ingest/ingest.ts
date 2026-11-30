@@ -215,6 +215,21 @@ async function runJob(
   }
 
   const day = Math.floor(updatedAt / 86_400)
+  // TSM rescans each ruleset every few hours, and every scan would store all
+  // its rows (about 29M D1 row writes a month for 16 files). R2 keeps every
+  // scan; D1 gets the first one of each UTC day.
+  if (
+    job.kind === 'realm' &&
+    lastImported &&
+    Math.floor(lastImported.updated_at / 86_400) === day
+  ) {
+    return record({
+      ...meta,
+      r2_key: r2Key,
+      status: 'skipped',
+      reason: 'archived only',
+    })
+  }
   const statements: D1PreparedStatement[] = [
     importStatement(db, {
       ...base,

@@ -38,5 +38,5 @@
     ],
   },
   // must match REGION_CRON, REALM_CRON and AH_CRON in src/server/ingest/jobs.ts character for character
-  "triggers": { "crons": ["50 * * * *", "20 6 * * *", "*/5 * * * *"] },
+  "triggers": { "crons": ["50 * * * *", "15 */3 * * *", "*/5 * * * *"] },
 }
