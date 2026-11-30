@@ -29,7 +29,8 @@ A single package. Planned layout; update this file when it changes.
 - `migrations/`: D1 schema as numbered SQL files, applied with `wrangler d1 migrations apply`.
 - `wrangler.jsonc`: Worker name, entry, `nodejs_compat`, custom-domain routes (apex and www), the `DB` and `ARCHIVE` bindings, cron triggers and public `vars`.
 - `.wrangler/`: Miniflare state, including local D1 and R2. Gitignored.
-- `docs/`: `CONTEXT.md` (ground truth) and `DESIGN.md`. Untracked plan files: read them, never commit them.
+- `docs/`: `CONTEXT.md` (ground truth) and `DESIGN.md`, the committed plans; update them with the code when a decision changes.
+- `HOW-IT-WORKS.md`: how the application works as processes, in plain language (CLAUDE.md rule 10).
 
 ## The server/client boundary
 

@@ -17,9 +17,11 @@ with these docs, it wins and the doc gets fixed.
 3. One Conventional Commit per finished feature or concern, after its gate
    passed. Never any Claude or AI attribution, no `Co-Authored-By` trailer
    ([commit-rules.md](.claude/docs/commit-rules.md)).
-4. Never write or commit plan files. `docs/CONTEXT.md` and `docs/DESIGN.md`
-   are untracked plans: read them, never commit them. Scratch files go in a
-   temp directory.
+4. The plans are `docs/CONTEXT.md` (ground truth) and `docs/DESIGN.md`. They
+   are committed: when a decision changes, update them in the same commit as
+   the code. Don't add other plan files; scratch files go in a temp
+   directory. The repo is public, so never put secrets or personal details
+   in them.
 5. Never edit `src/routeTree.gen.ts`. Add shadcn components with
    `pnpm dlx shadcn@latest add <name>` and hand-edit one only when it is
    genuinely the right place (DESIGN §4 lists the planned edits).
@@ -36,6 +38,11 @@ with these docs, it wins and the doc gets fixed.
    entry.
 9. Run prose for humans (UI copy, docs, commit messages, PR descriptions)
    through the `humanizer` skill: no em dashes, no AI tells.
+10. Keep [HOW-IT-WORKS.md](HOW-IT-WORKS.md) current. It describes how the
+    application works as processes, in plain language without code: data
+    sources, update schedules, what is shown, what is kept, what happens on
+    failure, privacy and releases. When a change alters any of these, update
+    it in the same commit.
 
 ## Detailed guidance
 

@@ -1,0 +1,98 @@
+# How Credit Sylvanas works
+
+This describes what the site does and the processes behind it, in plain
+terms. It is not a technical reference: the code and `.claude/docs/` cover
+that. Update it whenever one of these processes changes.
+
+## What the site is
+
+A free, public price site for the World of Warcraft Forever auction houses
+in the EU and NA regions. Visitors don't log in. They look up what an item
+sells for, how its price moved over the last 90 days, and how it compares
+between regions and auction houses. KR and TW are shown as not yet
+available.
+
+## Where the prices come from
+
+There are two sources, and each answers a different question.
+
+**TradeSkillMaster (TSM)** publishes one price file per region each day. It
+gives an item's market value, its 60-day average, its average sale price and
+how many sell per day. All of the site's history, charts, heatmaps and
+market pages are built from these files. TSM's terms shape the site: we
+credit TSM wherever its prices appear, say we aren't affiliated, never offer
+a download or bulk export of the data, and fetch each file only once per
+update.
+
+**Blizzard's World of Warcraft API** shows the listings that are on each
+auction house right now. From it we take, for every item, the cheapest
+buyout per unit, how many are listed, and in how many listings. It has no
+sales data, so it never replaces TSM; it adds the live view per auction
+house. Blizzard is credited where these listings appear.
+
+## How often things update
+
+- **TSM region files:** checked every hour at minute 50. TSM publishes EU
+  and NA at different times of day, so a new file is picked up within an
+  hour. When nothing changed, nothing is downloaded.
+- **Auction houses:** checked every 5 minutes. Blizzard refreshes each house
+  about once an hour, so a new snapshot shows up on the site within a few
+  minutes of Blizzard publishing it.
+- **Pages:** cached for speed. A new TSM file, a new auction house snapshot
+  or a new release of the site makes every cached page refresh.
+
+## Auction houses and realms
+
+Blizzard's API doesn't name realms. It lists 15 auction houses per region in
+five sets, each with an Alliance, a Horde and a neutral Blackwater house.
+Each set probably serves one group of connected realms. The site shows the
+Alliance and Horde houses as "Set 1" to "Set 5":
+
+- Sets 1 and 2 are large, sets 4 and 5 are much smaller.
+- Set 3 was empty when we started (November 2026), possibly a ruleset that
+  hasn't opened yet. It is switched on once it has listings.
+- Blackwater houses are left out.
+
+Realm names are unknown, so the realm pages stay empty. Once someone
+confirms in game which realms belong to a set, that set gets real names,
+and TSM's per-realm price files for those realms can be added too.
+
+## What is kept
+
+- Every TSM price file is archived privately and kept forever. Its prices
+  are stored per item per day, and nothing is ever deleted. Pages show at
+  most the last 90 days.
+- For auction houses we keep the latest listing summary per house and item,
+  plus one snapshot per item per day as history.
+- To keep storage within the plan, items whose cheapest listing is under
+  1s aren't tracked per house. A house's row is only rewritten when the
+  cheapest price changes, or the quantity moves by a quarter or more or
+  sells out.
+- A public data log on the About page lists each TSM import (time, file,
+  rows). It never exposes the data itself.
+
+## When something goes wrong
+
+- If a file or auction house can't be fetched, or its format looks wrong,
+  the attempt is logged and the site keeps showing the last good data. The
+  next scheduled check tries again.
+- If TSM's file format changes, the import fails loudly instead of storing
+  bad prices.
+- An item page says so when an item dropped out of the latest TSM file.
+
+## Visitors and privacy
+
+- No accounts and no cookies. Recently viewed items and favourites live only
+  in the visitor's own browser.
+- Privacy-friendly page statistics (Umami) count visits without tracking
+  people.
+- Item icons and tooltips come from Wowhead's script, loaded on price pages
+  only.
+- The legal pages (Impressum, Privacy) are kept in step with every third
+  party the site uses.
+
+## Releasing changes
+
+Every change is tested before release, and releases go out from the main
+branch only. Database changes are applied before the new version goes live,
+so the site never runs against a database it doesn't understand.
