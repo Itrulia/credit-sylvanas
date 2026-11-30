@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
+import { renderAtItems } from '#/components/items/test-router'
 import type { HousePrice } from '#/server/types'
 import { HousePrices } from './house-prices'
 
@@ -17,35 +18,53 @@ const house = (p: Partial<HousePrice>): HousePrice => ({
   ...p,
 })
 
+const houses = [
+  house({}),
+  house({
+    houseId: 119,
+    realm: 'roleplay',
+    minBuyout: null,
+    quantity: 0,
+    mv: null,
+    snapshotAt: null,
+  }),
+  house({ houseId: 113, faction: 'horde', minBuyout: 9_000, quantity: 1 }),
+  house({
+    houseId: 123,
+    realm: 'roleplay-pvp',
+    minBuyout: null,
+    quantity: 0,
+    mv: 9,
+  }),
+]
+
 describe('HousePrices', () => {
   it('renders nothing before the first auction house snapshot', () => {
-    const { container } = render(<HousePrices region="eu" houses={[]} />)
-    expect(container.innerHTML).toBe('')
-  })
-
-  it('lists each house by ruleset, Alliance before Horde, with TSM market value', () => {
-    render(
+    renderAtItems(
       <HousePrices
         region="eu"
-        houses={[
-          house({}),
-          house({
-            houseId: 119,
-            realm: 'roleplay',
-            minBuyout: null,
-            quantity: 0,
-            mv: null,
-          }),
-          house({
-            houseId: 113,
-            faction: 'horde',
-            minBuyout: 9_000,
-            quantity: 1,
-          }),
-        ]}
+        ruleset="pvp"
+        faction="horde"
+        itemId={12360}
+        houses={[]}
       />,
+      '/eu/pvp/horde/items',
     )
-    const table = screen.getByRole('table', {
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('lists each house by ruleset, Alliance before Horde, with TSM market value', async () => {
+    renderAtItems(
+      <HousePrices
+        region="eu"
+        ruleset="pvp"
+        faction="horde"
+        itemId={12360}
+        houses={houses}
+      />,
+      '/eu/pvp/horde/items',
+    )
+    const table = await screen.findByRole('table', {
       name: 'Lowest buyout and quantity in each auction house',
     })
     expect(
@@ -54,7 +73,6 @@ describe('HousePrices', () => {
         .map((h) => h.textContent),
     ).toEqual([
       'House',
-      'Faction',
       'Market value',
       'Lowest buyout',
       'Quantity',
@@ -64,14 +82,41 @@ describe('HousePrices', () => {
       .getAllByRole('row')
       .slice(1)
       .map((r) => r.textContent)
-    expect(rows[0]).toContain('PvP')
-    expect(rows[0]).toContain('Alliance')
+    expect(rows[0]).toContain('PvP Alliance')
     expect(rows[0]).toContain('3 silver') // TSM market value
     expect(rows[0]).toContain('2 silver 50 copper')
-    expect(rows[1]).toContain('Horde')
+    expect(rows[1]).toContain('PvP Horde')
     expect(rows[1]).toContain('90s')
-    expect(rows[2]).toContain('Roleplay')
+    expect(rows[2]).toContain('Roleplay Alliance')
     expect(rows[2]).toContain('No listings')
+    // a TSM value under 1s: Blizzard listings that cheap are not stored
+    const cheap = rows.find(
+      (r) => r.includes('PvP Alliance') && r.includes('9 copper'),
+    )
+    expect(cheap).toContain('Not tracked (under 1s)')
+    expect(cheap).not.toContain('No listings')
     expect(screen.getByText(/Blizzard/)).toBeTruthy()
+  })
+
+  it("marks the current house and links every row to that house's item page", async () => {
+    renderAtItems(
+      <HousePrices
+        region="eu"
+        ruleset="pvp"
+        faction="horde"
+        itemId={12360}
+        houses={houses}
+      />,
+      '/eu/pvp/horde/items',
+    )
+    const current = await screen.findByRole('link', { name: 'PvP Horde' })
+    expect(current.getAttribute('aria-current')).toBe('page')
+    expect(current.getAttribute('href')).toBe('/eu/pvp/horde/items/12360')
+    expect(
+      within(current.closest('tr')!).getByText('(this house)'),
+    ).toBeTruthy()
+    const other = screen.getByRole('link', { name: 'Roleplay Alliance' })
+    expect(other.getAttribute('aria-current')).toBeNull()
+    expect(other.getAttribute('href')).toBe('/eu/roleplay/alliance/items/12360')
   })
 })

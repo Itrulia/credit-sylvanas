@@ -1,3 +1,4 @@
+import { houseLabel } from '#/config/houses'
 import { Suspense } from 'react'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
@@ -24,12 +25,12 @@ const CARDS = [
 
 export interface StatsGridProps {
   input: ItemInput
-  /** display name of the selected realm, when one is set */
-  realmName: string | null
+  /** the house's full name, "NA PvP Alliance" */
+  house: string
 }
 
 /** H2 "Statistics" and the 2×2 card grid, streamed in under its own boundary. */
-export function StatsGrid({ input, realmName }: StatsGridProps) {
+export function StatsGrid({ input, house }: StatsGridProps) {
   return (
     <section aria-labelledby="stats-heading" className="mt-8">
       <h2 id="stats-heading" tabIndex={-1} className="text-title">
@@ -38,7 +39,7 @@ export function StatsGrid({ input, realmName }: StatsGridProps) {
       <div className="mt-3">
         <SectionBoundary headingId="stats-heading">
           <Suspense fallback={<StatsSkeleton />}>
-            <Cards input={input} realmName={realmName} />
+            <Cards input={input} house={house} />
           </Suspense>
         </SectionBoundary>
       </div>
@@ -46,7 +47,7 @@ export function StatsGrid({ input, realmName }: StatsGridProps) {
   )
 }
 
-function Cards({ input, realmName }: StatsGridProps) {
+function Cards({ input, house }: StatsGridProps) {
   const { data } = useSuspenseQuery(itemHistoryQuery(input))
   const search = useSearch({ from: FROM })
   const navigate = useNavigate({ from: FROM })
@@ -59,18 +60,19 @@ function Cards({ input, realmName }: StatsGridProps) {
       resetScroll: false,
     })
   }
-  const realm = realmName ? data.realm : null
-  const shared = { realm, realmName, region: input.region }
+  const shared = { region: input.region, house }
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <ValueQuantityCard
-        {...shared}
+        house={house}
         points={data.points}
+        live={data.live}
         range={search.mvRange}
         onRangeChange={setter('mv')}
       />
       <RegionCompareCard
-        {...shared}
+        region={input.region}
+        house={houseLabel(input.ruleset, input.faction)}
         points={data.points}
         others={data.others}
         range={search.cmpRange}
@@ -79,14 +81,14 @@ function Cards({ input, realmName }: StatsGridProps) {
       <HeatmapCard
         {...shared}
         kind="value"
-        points={data.points}
+        points={data.points.map((p) => ({ day: p.day, value: p.mv }))}
         range={search.heatRange}
         onRangeChange={setter('heat')}
       />
       <HeatmapCard
         {...shared}
         kind="sales"
-        points={data.points}
+        points={data.sales.map((p) => ({ day: p.day, value: p.spd }))}
         range={search.salesRange}
         onRangeChange={setter('sales')}
       />

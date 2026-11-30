@@ -72,8 +72,25 @@ set to its ruleset by comparing their lowest prices (November 2026).
   opened yet. It gets added once it has listings.
 - Blackwater houses are left out.
 
-The item page shows each house with TSM's market value next to Blizzard's
-live lowest price and quantity.
+Each item page belongs to one house. It leads with that house's TSM market
+value, then the live lowest buyout and quantity from Blizzard. When only one
+of the two sources has the item, the page shows what there is and says what
+is missing. Its charts cover the same house: market value, 60-day average,
+lowest buyout and quantity per day, the same house in the other region, and a
+weekday heatmap. History per house starts on 30 November 2026 (Blizzard) and
+1 December 2026 (TSM), so the charts say when their history starts until it
+fills in.
+
+Sales (sold per day, sale rate, average sale price) only exist in TSM's
+region file. The item page keeps them in their own block and heatmap and
+labels them as covering every house of the region.
+
+A table at the bottom lists every house of the region, marks the current
+one and links each to its own item page. If the item isn't on this house but
+is on another one in the region, or on the same house in the other region,
+the page says so and links them. A 404 is only for an item none of those
+have. Blizzard listings under 1s are not stored, so when TSM prices an item
+under 1s the page says it is not tracked instead of claiming no listings.
 
 ## What is kept
 
@@ -96,7 +113,7 @@ live lowest price and quantity.
   next scheduled check tries again.
 - If TSM's file format changes, the import fails loudly instead of storing
   bad prices.
-- An item page says so when an item dropped out of the latest TSM file.
+- An item page says so when an item dropped out of the house's latest TSM scan.
 
 ## Visitors and privacy
 

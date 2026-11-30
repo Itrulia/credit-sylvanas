@@ -6,9 +6,9 @@ import { tooltip } from '@tanstack/charts/tooltip'
 import { ChartFigure } from '#/components/chart-figure'
 import { Money } from '#/components/money'
 import { m } from '#/paraglide/messages.js'
-import { formatDate, formatDayLong, formatNumber } from '#/lib/format'
-import type { Region, StatRange } from '#/lib/search'
-import type { HistoryPoint, ItemHistory } from '#/server/types'
+import { formatDate, formatDayLong, formatInt } from '#/lib/format'
+import type { StatRange } from '#/lib/search'
+import type { HistoryPoint, LivePoint } from '#/server/types'
 import {
   CHART_HEIGHT,
   CHART_INITIAL_WIDTH,
@@ -23,39 +23,56 @@ import { inRange, rangeNote, valueSummary } from './stats'
 const C = {
   mv: 'var(--chart-1)',
   hist: 'var(--chart-2)',
-  spd: 'var(--chart-4)',
-  realm: 'var(--chart-3)',
+  buyout: 'var(--chart-3)',
+  qty: 'var(--chart-4)',
   tomato: 'var(--brand-tomato)',
 }
 
 export interface ValueQuantityCardProps {
+  /** TSM, this house */
   points: HistoryPoint[]
-  realm: ItemHistory['realm']
-  realmName: string | null
-  region: Region
+  /** Blizzard, this house */
+  live: LivePoint[]
+  /** the house's full name, "NA PvP Alliance" */
+  house: string
   range: StatRange
   onRangeChange: (range: StatRange) => void
 }
 
 interface Row {
   day: number
-  mv: number
-  hist?: number
-  spd?: number
-  minBuyout?: number
+  mv: number | null
+  hist: number | null
+  minBuyout: number | null
+  quantity: number | null
 }
 
-/** Card 1: market value, 60-day average and sold/day (or realm value and lowest buyout). */
+/** TSM and Blizzard days of one house on one row per day; a missing source stays null. */
+function merge(points: HistoryPoint[], live: LivePoint[]): Row[] {
+  const rows = new Map<number, Row>()
+  const row = (day: number) =>
+    rows.get(day) ??
+    rows
+      .set(day, { day, mv: null, hist: null, minBuyout: null, quantity: null })
+      .get(day)!
+  for (const p of points) {
+    Object.assign(row(p.day), { mv: p.mv, hist: p.hist })
+  }
+  for (const l of live) {
+    Object.assign(row(l.day), { minBuyout: l.minBuyout, quantity: l.quantity })
+  }
+  return [...rows.values()].sort((a, b) => a.day - b.day)
+}
+
+/** Card 1: this house's market value, 60-day average and lowest buyout, with the quantity listed. */
 export function ValueQuantityCard({
   points,
-  realm,
-  realmName,
-  region,
+  live,
+  house,
   range,
   onRangeChange,
 }: ValueQuantityCardProps) {
-  const isRealm = realm !== null && realmName !== null
-  const all: Row[] = isRealm ? realm.daily : points
+  const all = merge(points, live)
   const rows = inRange(all, range)
   const n = rows.length
 
@@ -66,120 +83,107 @@ export function ValueQuantityCard({
     body = only ? (
       <CardNote title={m.item_historyStarts({ date: formatDate(only.day) })}>
         <p>
-          <Money copper={only.mv} />{' '}
+          <span className="text-label">
+            {only.mv === null
+              ? m.shell_glossaryMinBuyoutLabel()
+              : m.shell_glossaryMarketValueLabel()}
+          </span>{' '}
+          <Money copper={only.mv ?? only.minBuyout} />{' '}
           {m.item_onlyPointDate({ date: formatDayLong(only.day) })}
         </p>
         <p>{m.item_fillsInNote()}</p>
       </CardNote>
     ) : (
-      <CardNote title={m.item_noRealmScans({ realm: realmName ?? '' })} />
+      <CardNote title={m.item_noHouseHistory({ house })} />
     )
   } else {
     const days = rows.map((r) => r.day)
     const short = n <= 6
+    const tsmRows = rows.flatMap((r) =>
+      r.mv === null ? [] : [{ day: r.day, mv: r.mv }],
+    )
+    const quantities = rows.flatMap((r) =>
+      r.quantity === null ? [] : [r.quantity],
+    )
+    const hasQty = quantities.length > 0
     const notes = [
       short ? m.item_historyNote({ n, date: formatDate(rows[0].day) }) : null,
       rangeNote(range, all.length),
-      isRealm ? m.item_salesRegionOnly() : null,
+      m.item_valueSourcesNote(),
     ]
-    const tip = (r: Row | undefined) => {
-      if (!r) {
-        return null
-      }
-      return (
+    const tip = (r: Row | undefined) =>
+      r ? (
         <ChartTip
           day={r.day}
-          rows={
-            isRealm
-              ? [
-                  {
-                    key: 'mv',
-                    label: m.item_realmValueLabel(),
-                    color: C.realm,
-                    value: <Money copper={r.mv} />,
-                  },
-                  {
-                    key: 'mb',
-                    label: m.shell_glossaryMinBuyoutLabel(),
-                    color: C.mv,
-                    dash: '2 3',
-                    value: <Money copper={r.minBuyout ?? null} />,
-                  },
-                ]
-              : [
-                  {
-                    key: 'mv',
-                    label: m.shell_glossaryMarketValueLabel(),
-                    color: C.mv,
-                    value: <Money copper={r.mv} />,
-                  },
-                  {
-                    key: 'hist',
-                    label: m.shell_glossaryHistoricalLabel(),
-                    color: C.hist,
-                    dash: '4 3',
-                    value: <Money copper={r.hist ?? null} />,
-                  },
-                  {
-                    key: 'spd',
-                    label: m.shell_glossarySoldPerDayLabel(),
-                    color: C.spd,
-                    value: formatNumber(r.spd ?? 0, 1),
-                  },
-                ]
-          }
+          rows={[
+            {
+              key: 'mv',
+              label: m.shell_glossaryMarketValueLabel(),
+              color: C.mv,
+              value: <Money copper={r.mv} />,
+            },
+            {
+              key: 'hist',
+              label: m.shell_glossaryHistoricalLabel(),
+              color: C.hist,
+              dash: '4 3',
+              value: <Money copper={r.hist} />,
+            },
+            {
+              key: 'mb',
+              label: m.shell_glossaryMinBuyoutLabel(),
+              color: C.buyout,
+              dash: '2 3',
+              value: <Money copper={r.minBuyout} />,
+            },
+            {
+              key: 'qty',
+              label: m.item_quantityLabel(),
+              color: C.qty,
+              value: r.quantity === null ? '' : formatInt(r.quantity),
+            },
+          ]}
         />
-      )
-    }
-    const lines = isRealm
-      ? [
-          {
-            key: 'minBuyout',
-            y: (r: Row) => r.minBuyout || null,
-            color: C.mv,
-            dash: '2 3',
-            width: 1.5,
-            label: m.item_endLabelBuyout(),
-          },
-          {
-            key: 'mv',
-            y: (r: Row) => r.mv,
-            color: C.realm,
-            width: 2,
-            label: m.item_endLabelRealm(),
-          },
-        ]
-      : [
-          {
-            key: 'hist',
-            y: (r: Row) => r.hist,
-            color: C.hist,
-            dash: '4 3',
-            width: 1.5,
-            label: m.item_endLabelAvg(),
-          },
-          {
-            key: 'mv',
-            y: (r: Row) => r.mv,
-            color: C.mv,
-            lastFill: C.tomato,
-            width: 2,
-            label: m.item_endLabelValue(),
-          },
-        ]
+      ) : null
+    const lines = [
+      {
+        key: 'minBuyout',
+        y: (r: Row) => r.minBuyout,
+        color: C.buyout,
+        dash: '2 3',
+        width: 1.5,
+        label: m.item_endLabelBuyout(),
+      },
+      {
+        key: 'hist',
+        y: (r: Row) => r.hist,
+        color: C.hist,
+        dash: '4 3',
+        width: 1.5,
+        label: m.item_endLabelAvg(),
+      },
+      {
+        key: 'mv',
+        y: (r: Row) => r.mv,
+        color: C.mv,
+        lastFill: C.tomato,
+        width: 2,
+        label: m.item_endLabelValue(),
+      },
+    ].filter((l) => rows.some((r) => l.y(r) !== null))
     const definition = defineChart({
       marks: [
-        ...(isRealm
-          ? []
-          : [
+        ...(hasQty
+          ? [
               barY(rows, {
-                id: 'spd',
+                id: 'qty',
                 x: 'day',
-                y: (r) => r.spd ?? 0,
-                yScale: 'spd',
-                fill: C.spd,
+                y: (r) => r.quantity ?? 0,
+                yScale: 'qty',
+                fill: C.qty,
               }),
-            ]),
+            ]
+          : []),
         ...lines.flatMap((l) => [
           lineY(rows, {
             id: l.key,
@@ -199,15 +203,11 @@ export function ValueQuantityCard({
           axis: dayAxis(days),
         },
         y: moneyAxis(rows.flatMap((r) => lines.map((l) => l.y(r)))),
-        ...(isRealm
-          ? {}
-          : {
-              spd: {
+        ...(hasQty
+          ? {
+              qty: {
                 channel: 'y' as const,
-                scale: scaleLinear().domain([
-                  0,
-                  Math.max(1, ...rows.map((r) => r.spd ?? 0)),
-                ]),
+                scale: scaleLinear().domain([0, Math.max(1, ...quantities)]),
                 nice: 5,
                 side: 'right' as const,
                 axis: {
@@ -217,11 +217,12 @@ export function ValueQuantityCard({
                     size: 0,
                     // room for the end labels between the plot and this axis
                     padding: 40,
-                    format: (v: number) => formatNumber(v),
+                    format: (v: number) => formatInt(v),
                   },
                 },
               },
-            }),
+            }
+          : {}),
       },
       focus: 'group-x',
       maxFocusDistance: Number.POSITIVE_INFINITY,
@@ -229,7 +230,11 @@ export function ValueQuantityCard({
     })
     body = (
       <ChartFigure
-        summary={valueSummary(rows)}
+        summary={
+          tsmRows.length
+            ? valueSummary(tsmRows, quantities)
+            : m.item_valueNoTsm({ house })
+        }
         footer={
           <p className="text-muted-foreground">
             {notes.filter(Boolean).join(' ')}
@@ -237,51 +242,34 @@ export function ValueQuantityCard({
         }
         table={() => (
           <StatTable
-            caption={m.item_tableCaption({
-              title,
-              scope: isRealm ? realmName : region.toUpperCase(),
-            })}
-            head={
-              isRealm
-                ? [
-                    m.item_dayColumn(),
-                    m.item_realmValueLabel(),
-                    m.shell_glossaryMinBuyoutLabel(),
-                  ]
-                : [
-                    m.item_dayColumn(),
-                    m.shell_glossaryMarketValueLabel(),
-                    m.shell_glossaryHistoricalLabel(),
-                    m.shell_glossarySoldPerDayLabel(),
-                  ]
-            }
+            caption={m.item_tableCaption({ title, scope: house })}
+            head={[
+              m.item_dayColumn(),
+              m.shell_glossaryMarketValueLabel(),
+              m.shell_glossaryHistoricalLabel(),
+              m.shell_glossaryMinBuyoutLabel(),
+              m.item_quantityLabel(),
+            ]}
             rows={[...rows].reverse().map((r) => ({
               key: r.day,
-              cells: isRealm
-                ? [
-                    formatDayLong(r.day),
-                    <Money key="mv" copper={r.mv} />,
-                    r.minBuyout ? (
-                      <Money key="mb" copper={r.minBuyout} />
-                    ) : (
-                      m.item_noListings()
-                    ),
-                  ]
-                : [
-                    formatDayLong(r.day),
-                    <Money key="mv" copper={r.mv} />,
-                    <Money key="h" copper={r.hist ?? null} />,
-                    formatNumber(r.spd ?? 0, 1),
-                  ],
+              cells: [
+                formatDayLong(r.day),
+                <Money key="mv" copper={r.mv} />,
+                <Money key="h" copper={r.hist} />,
+                <Money key="mb" copper={r.minBuyout} />,
+                r.quantity === null ? '' : formatInt(r.quantity),
+              ],
             }))}
           />
         )}
       >
         <div className="flex justify-between">
-          <p className="text-label">{m.shell_glossaryMarketValueLabel()}</p>
-          {!isRealm && (
-            <p className="text-label">{m.shell_glossarySoldPerDayLabel()}</p>
-          )}
+          <p className="text-label">
+            {tsmRows.length
+              ? m.shell_glossaryMarketValueLabel()
+              : m.shell_glossaryMinBuyoutLabel()}
+          </p>
+          {hasQty && <p className="text-label">{m.item_quantityLabel()}</p>}
         </div>
         <Chart
           definition={definition}

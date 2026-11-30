@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { HistoryPoint, ItemHistory } from '#/server/types'
+import type { HistoryPoint, LivePoint } from '#/server/types'
 import { renderToString } from 'react-dom/server'
 import { ValueQuantityCard } from './value-quantity-card'
 
@@ -24,15 +24,19 @@ const points = (n: number): HistoryPoint[] =>
     day: START + i,
     mv: 10_000 + i * 100,
     hist: 10_000,
-    asp: 9_000,
-    spd: 4,
+  }))
+const live = (n: number, from = 0): LivePoint[] =>
+  Array.from({ length: n }, (_, i) => ({
+    day: START + from + i,
+    minBuyout: 9_500,
+    quantity: 4,
   }))
 const base = {
-  region: 'us' as const,
+  house: 'NA PvP Alliance',
   range: '30d' as const,
   onRangeChange: vi.fn(),
 }
-const noRealm = { realm: null, realmName: null }
+const noRealm = { live: [] }
 
 describe('ValueQuantityCard', () => {
   it('shows the dated value card with 1 point', () => {
@@ -75,41 +79,61 @@ describe('ValueQuantityCard', () => {
     ).toBe(true)
   })
 
-  it('draws a money axis and a sales axis for a region', () => {
+  it('draws a money axis, and a quantity axis with Blizzard days', () => {
     render(<ValueQuantityCard {...base} {...noRealm} points={points(20)} />)
     expect(screen.getByText('Market value', { selector: 'p' })).toBeTruthy()
-    expect(screen.getByText('Sold per day', { selector: 'p' })).toBeTruthy()
+    expect(screen.queryByText('Quantity listed', { selector: 'p' })).toBeNull()
     expect(screen.getByText(/Market value rose/)).toBeTruthy()
     expect(screen.getByText(/Showing all 20 days we have/)).toBeTruthy()
+    cleanup()
+    render(<ValueQuantityCard {...base} points={points(20)} live={live(20)} />)
+    expect(screen.getByText('Quantity listed', { selector: 'p' })).toBeTruthy()
+    expect(screen.getByText(/About 4 listed on an average day/)).toBeTruthy()
   })
 
-  it('drops the bars and the second axis with a realm', async () => {
-    const realm: NonNullable<ItemHistory['realm']> = {
-      daily: Array.from({ length: 10 }, (_, i) => ({
-        day: START + i,
-        mv: 9_000 + i * 10,
-        minBuyout: 8_000,
-      })),
-      scans: [],
-    }
+  it('merges TSM and Blizzard days into one table, gaps left empty', async () => {
     render(
-      <ValueQuantityCard
-        {...base}
-        points={points(10)}
-        realm={realm}
-        realmName="Nightslayer"
-      />,
+      <ValueQuantityCard {...base} points={points(10)} live={live(11, -1)} />,
     )
-    expect(screen.queryByText('Sold per day', { selector: 'p' })).toBeNull()
-    expect(screen.getByText(/Sales are only published per region/)).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Show as table' }))
-    const table = screen.getByRole('table')
+    const table = screen.getByRole('table', { name: /NA PvP Alliance/ })
     expect(
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Day', 'Realm market value', 'Lowest buyout'])
-    expect(within(table).getAllByRole('row')).toHaveLength(11)
+    ).toEqual([
+      'Day',
+      'Market value',
+      '60-day average',
+      'Lowest buyout',
+      'Quantity listed',
+    ])
+    const rows = within(table).getAllByRole('row')
+    expect(rows).toHaveLength(12)
+    expect(rows.at(-1)?.textContent).toContain('Sun 1 Nov 2026')
+  })
+
+  it('draws the buyout alone when TSM has not scanned the house yet', () => {
+    render(<ValueQuantityCard {...base} points={[]} live={live(5)} />)
+    expect(screen.getByText(/has no TradeSkillMaster scan/)).toBeTruthy()
+    // the axis names what is drawn
+    expect(screen.getByText('Lowest buyout')).toBeTruthy()
+    expect(screen.queryByText('Market value')).toBeNull()
+  })
+
+  it('labels a lone Blizzard point as the lowest buyout', () => {
+    render(<ValueQuantityCard {...base} points={[]} live={live(1)} />)
+    expect(screen.getByText('Lowest buyout')).toBeTruthy()
+    cleanup()
+    render(<ValueQuantityCard {...base} {...noRealm} points={points(1)} />)
+    expect(screen.getByText('Market value')).toBeTruthy()
+  })
+
+  it('says when the house has no history at all', () => {
+    render(<ValueQuantityCard {...base} points={[]} live={[]} />)
+    expect(
+      screen.getByText('No history for this item on NA PvP Alliance yet.'),
+    ).toBeTruthy()
   })
 
   it('lists the same days in the table as the chart draws', async () => {

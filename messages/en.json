@@ -99,13 +99,14 @@
   "home_regionUnavailable": "Not available yet",
   "home_regionsLabel": "Regions",
   "home_title": "WoW Forever auction house prices",
-  "item_compareRealmTitle": "This realm vs region",
+  "item_compareHint": "The comparison appears after the second daily scan.",
   "item_compareRegionsTitle": "Other regions",
   "item_compareSummary": [
     {
       "declarations": [
         "input days",
         "input region",
+        "input house",
         "input pct",
         "input k",
         "input side",
@@ -114,33 +115,48 @@
       ],
       "selectors": ["daysPlural", "side", "kPlural"],
       "match": {
-        "daysPlural=one, side=below, kPlural=one": "In the last {days} day {region} averaged {pct} below the median of {k} region.",
-        "daysPlural=one, side=below, kPlural=*": "In the last {days} day {region} averaged {pct} below the median of {k} regions.",
-        "daysPlural=one, side=*, kPlural=one": "In the last {days} day {region} averaged {pct} above the median of {k} region.",
-        "daysPlural=one, side=*, kPlural=*": "In the last {days} day {region} averaged {pct} above the median of {k} regions.",
-        "daysPlural=*, side=below, kPlural=one": "In the last {days} days {region} averaged {pct} below the median of {k} region.",
-        "daysPlural=*, side=below, kPlural=*": "In the last {days} days {region} averaged {pct} below the median of {k} regions.",
-        "daysPlural=*, side=*, kPlural=one": "In the last {days} days {region} averaged {pct} above the median of {k} region.",
-        "daysPlural=*, side=*, kPlural=*": "In the last {days} days {region} averaged {pct} above the median of {k} regions."
+        "daysPlural=one, side=below, kPlural=one": "In the last {days} day {house} in {region} averaged {pct} below the median of {k} region.",
+        "daysPlural=one, side=below, kPlural=*": "In the last {days} day {house} in {region} averaged {pct} below the median of {k} regions.",
+        "daysPlural=one, side=*, kPlural=one": "In the last {days} day {house} in {region} averaged {pct} above the median of {k} region.",
+        "daysPlural=one, side=*, kPlural=*": "In the last {days} day {house} in {region} averaged {pct} above the median of {k} regions.",
+        "daysPlural=*, side=below, kPlural=one": "In the last {days} days {house} in {region} averaged {pct} below the median of {k} region.",
+        "daysPlural=*, side=below, kPlural=*": "In the last {days} days {house} in {region} averaged {pct} below the median of {k} regions.",
+        "daysPlural=*, side=*, kPlural=one": "In the last {days} days {house} in {region} averaged {pct} above the median of {k} region.",
+        "daysPlural=*, side=*, kPlural=*": "In the last {days} days {house} in {region} averaged {pct} above the median of {k} regions."
       }
     }
   ],
-  "item_compareTableScope": "market value by day",
+  "item_compareTableScope": "{house} market value by day",
   "item_dayColumn": "Day",
   "item_droppedBody": "Showing the last known prices from {date}.",
-  "item_droppedTitle": "Not seen in {region} in the latest update ({date}).",
-  "item_elsewhereHeadTitle": "{name} isn't on the {region} auction house · {site}",
+  "item_droppedTitle": "Not in the latest {house} scan ({date}).",
+  "item_elsewhereHeadTitle": "{name} isn't on any {region} auction house · {site}",
   "item_elsewhereListLead": "It's listed in:",
   "item_elsewhereListSeparator": ", ",
   "item_elsewhereListTail": ".",
-  "item_elsewhereTitle": "{name} isn't on the {region} auction house.",
+  "item_elsewhereTitle": "{name} isn't on any {region} auction house.",
   "item_endLabelAvg": "Avg",
   "item_endLabelBuyout": "Buyout",
-  "item_endLabelRealm": "Realm",
   "item_endLabelValue": "Value",
   "item_favouriteButton": "Favourite",
   "item_fillsInNote": "We save one snapshot a day, so this chart fills in over time. Check back tomorrow for the first trend.",
-  "item_headDescription": "{name} on the {region} {house} Forever auction house: market value {value}, sells about {sold} a day. Price history updated daily.",
+  "item_headDescription": [
+    {
+      "declarations": [
+        "input name",
+        "input region",
+        "input house",
+        "input value",
+        "input kind"
+      ],
+      "selectors": ["kind"],
+      "match": {
+        "kind=value": "{name} on the {region} {house} Forever auction house: market value {value}. Price history updated daily.",
+        "kind=buyout": "{name} on the {region} {house} Forever auction house: lowest buyout {value} right now. Price history updated daily.",
+        "kind=*": "{name} on the {region} {house} Forever auction house. Price history updated daily."
+      }
+    }
+  ],
   "item_headTitle": "{name} price · {region} {house} Forever AH",
   "item_heatmapDailySummary": [
     {
@@ -164,43 +180,9 @@
   ],
   "item_heatmapFirstWeek": "The first full week ends {date}.",
   "item_heatmapFlatDaily": "Every day sits within 0.5% of the {days}-day median.",
-  "item_heatmapFlatHourly": "Every slot sits within 0.5% of the median, so no time stands out.",
-  "item_heatmapHourlyCaption": [
-    {
-      "declarations": [
-        "input realm",
-        "input days",
-        "local daysPlural = days: plural"
-      ],
-      "selectors": ["daysPlural"],
-      "match": {
-        "daysPlural=one": "Each square is the average for that weekday and hour (UTC) on {realm}, from {days} day of scans.",
-        "daysPlural=*": "Each square is the average for that weekday and hour (UTC) on {realm}, from {days} days of scans."
-      }
-    }
-  ],
-  "item_heatmapHourlySummary": [
-    {
-      "declarations": [
-        "input hi",
-        "input hiPct",
-        "input lo",
-        "input loPct",
-        "input hiSide",
-        "input loSide"
-      ],
-      "selectors": ["hiSide", "loSide"],
-      "match": {
-        "hiSide=below, loSide=below": "Highest on {hi}, {hiPct} below the median. Lowest on {lo}, {loPct} below.",
-        "hiSide=below, loSide=*": "Highest on {hi}, {hiPct} below the median. Lowest on {lo}, {loPct} above.",
-        "hiSide=*, loSide=below": "Highest on {hi}, {hiPct} above the median. Lowest on {lo}, {loPct} below.",
-        "hiSide=*, loSide=*": "Highest on {hi}, {hiPct} above the median. Lowest on {lo}, {loPct} above."
-      }
-    }
-  ],
   "item_heatmapNeedsWeek": "The heatmap needs a week of daily updates.",
   "item_heatmapPickRange": "Pick 30D or 90D to see more.",
-  "item_heatmapProgress": "We have {n} of {min} for this item in {region}.",
+  "item_heatmapProgress": "We have {n} of {min} for this item on {scope}.",
   "item_heatmapSalesCaption": "Each square is one day and shows how far its sales sit from the {days}-day median: redder means more sales than usual, bluer fewer.",
   "item_heatmapSalesTitle": "Heatmap: sales",
   "item_heatmapValueCaption": "Each square is one day and shows how far it sits from the {days}-day median: redder above, bluer below.",
@@ -216,51 +198,6 @@
     }
   ],
   "item_historyStarts": "Price history starts {date}.",
-  "item_hourSlot": [
-    {
-      "declarations": ["input weekday", "input hour"],
-      "selectors": ["weekday"],
-      "match": {
-        "weekday=0": "Mon {hour}:00 UTC",
-        "weekday=1": "Tue {hour}:00 UTC",
-        "weekday=2": "Wed {hour}:00 UTC",
-        "weekday=3": "Thu {hour}:00 UTC",
-        "weekday=4": "Fri {hour}:00 UTC",
-        "weekday=5": "Sat {hour}:00 UTC",
-        "weekday=*": "Sun {hour}:00 UTC"
-      }
-    }
-  ],
-  "item_hourlyPending": [
-    {
-      "declarations": [
-        "input realm",
-        "input min",
-        "input n",
-        "local minPlural = min: plural"
-      ],
-      "selectors": ["minPlural"],
-      "match": {
-        "minPlural=one": "Hourly view for {realm} starts after {min} day of scans ({n} so far).",
-        "minPlural=*": "Hourly view for {realm} starts after {min} days of scans ({n} so far)."
-      }
-    }
-  ],
-  "item_hourlySlotLabel": [
-    {
-      "declarations": ["input weekday", "input hour"],
-      "selectors": ["weekday"],
-      "match": {
-        "weekday=0": "Mondays at {hour}:00 UTC",
-        "weekday=1": "Tuesdays at {hour}:00 UTC",
-        "weekday=2": "Wednesdays at {hour}:00 UTC",
-        "weekday=3": "Thursdays at {hour}:00 UTC",
-        "weekday=4": "Fridays at {hour}:00 UTC",
-        "weekday=5": "Saturdays at {hour}:00 UTC",
-        "weekday=*": "Sundays at {hour}:00 UTC"
-      }
-    }
-  ],
   "item_houseColumn": "House",
   "item_housesCaption": "Lowest buyout and quantity in each auction house",
   "item_housesHeading": "Auction houses",
@@ -268,9 +205,10 @@
   "item_housesQuantityColumn": "Quantity",
   "item_housesUpdatedColumn": "Snapshot",
   "item_idLabel": "#{id}",
-  "item_medianHourReference": "the median hour",
+  "item_listedLabel": "Listed now",
+  "item_noHouseHistory": "No history for this item on {house} yet.",
   "item_noListings": "No listings",
-  "item_noRealmScans": "No scans for {realm} in this range.",
+  "item_notTracked": "Not tracked (under 1s)",
   "item_noRecentSales": "No recent sales",
   "item_noSalesBody": [
     {
@@ -287,12 +225,19 @@
     }
   ],
   "item_noSalesTitle": "No recorded sales in this range.",
+  "item_noTsmBody": "TSM hasn't reported a market value for this item here in the last 90 days. The live listing comes from the Blizzard API.",
+  "item_noTsmTitle": "No TradeSkillMaster scan on {house} yet.",
+  "item_notInHouseBody": "TradeSkillMaster has no scan of it here in the last 90 days, and the Blizzard API shows no listing.",
+  "item_notInHouseHeadTitle": "{name} isn't on the {region} {house} auction house",
+  "item_notInHouseListLead": "These {region} auction houses have it:",
+  "item_notInHouseTitle": "{name} isn't listed on the {region} {house} auction house.",
   "item_notListedReason": "Not listed in {region}",
   "item_onlyPointDate": "on {date}.",
   "item_onlyRegionHistory": "Only {region} has a price history for this item so far.",
   "item_otherRegionsHint": "Other regions appear here once they list it on two daily updates.",
   "item_perDay": "{n} a day",
   "item_priceHeading": "Current price",
+  "item_quantityLabel": "Quantity listed",
   "item_rangeLong": [
     {
       "declarations": ["input days", "local daysPlural = days: plural"],
@@ -316,40 +261,22 @@
   ],
   "item_rangeSelectLabel": "Range for {title}",
   "item_rangeShort": "{days}D",
-  "item_realmColumn": "Realm",
-  "item_realmCompareHint": "The comparison appears after the second day of realm scans.",
-  "item_realmCompareSummary": [
-    {
-      "declarations": [
-        "input realm",
-        "input pct",
-        "input region",
-        "input side"
-      ],
-      "selectors": ["side"],
-      "match": {
-        "side=below": "{realm} averaged {pct} below the {region} market value.",
-        "side=*": "{realm} averaged {pct} above the {region} market value."
-      }
-    }
-  ],
-  "item_realmHistoryStarts": "{realm} history starts {date}.",
-  "item_realmNoScans": "{realm} has no scans for this item yet.",
-  "item_realmValueLabel": "Realm market value",
-  "item_realmsCaption": "Realm prices for this item",
-  "item_realmsHeading": "Realm prices",
-  "item_regionAverageNote": "Region prices average every {region} realm. Prices on your realm may differ.",
   "item_regionColumn": "Region",
-  "item_regionSeries": "{region} region",
-  "item_regionsCaption": "Market value in each region against the other regions",
-  "item_regionsHeading": "All regions",
+  "item_regionSalesHeading": "Sales, all {region} auction houses",
+  "item_regionSalesNote": "TradeSkillMaster only publishes sales for a whole region, so these numbers cover every ruleset and faction in {region}.",
+  "item_regionsCaption": "Market value of {house} in each region against the other regions",
+  "item_regionsHeading": "{house} in each region",
+  "item_regionsListed": "{n} listed",
   "item_regionsLegend": "Regions",
-  "item_salesRegionOnly": "Sales are only published per region.",
+  "item_regionsNoCompare": "No other region to compare",
+  "item_salesRegionWide": "Region-wide: these sales cover all {region} auction houses.",
+  "item_scopeHouse": "the {house} auction house",
+  "item_scopeRegion": "all {region} auction houses",
   "item_searchItemsLink": "Search items",
-  "item_seriesLegend": "Series",
   "item_statsHeading": "Statistics",
   "item_statsLoading": "Loading statistics…",
   "item_tableCaption": "{title}, {scope}",
+  "item_thisHouse": "(this house)",
   "item_thisRegionSeries": "{region} (this region)",
   "item_unknownBody": "It may not be tradable, or nobody has listed it yet.",
   "item_unknownHeadTitle": "Item #{id} not found · {site}",
@@ -373,8 +300,10 @@
       }
     }
   ],
+  "item_valueListed": "About {n} listed on an average day.",
   "item_valueLow": "Low {value} on {date}.",
-  "item_valueSold": "Sold about {n} a day on average.",
+  "item_valueNoTsm": "The {house} auction house has no TradeSkillMaster scan of this item yet, so only the Blizzard lowest buyout is drawn.",
+  "item_valueSourcesNote": "Market value and 60-day average are TradeSkillMaster's. Lowest buyout and quantity are the first Blizzard snapshot of each day.",
   "item_valueSteady": [
     {
       "declarations": ["input value", "input n", "local nPlural = n: plural"],
@@ -390,7 +319,6 @@
   "item_vsHistLabel": "vs 60-day average",
   "item_vsMedianColumn": "vs median",
   "item_vsOtherRegionsColumn": "vs other regions",
-  "item_weekdayHourColumn": "Weekday and hour",
   "item_weekdayShort": [
     {
       "declarations": ["input weekday"],

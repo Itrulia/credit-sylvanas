@@ -77,7 +77,8 @@ message per active house on the `credit-sylvanas-ah` Cloudflare Queue
 (`AH_QUEUE`, `max_batch_size: 1`), and the Worker's `queue` handler ingests
 one house per invocation (`src/server/ingest/blizzard.ts`): conditional GET,
 summary per item (lowest unit buyout, quantity, listings), then one D1 batch.
-Items whose cheapest buyout is under 1s are not stored. `ah_items` holds the
+Items whose cheapest buyout is under 1s are not stored, so the item page says
+"not tracked" rather than "no listings" when TSM prices one under 1s. `ah_items` holds the
 latest summary and is only rewritten when the lowest buyout changes or the
 quantity moves by 25% or reaches or leaves zero (89% of a big house's items
 change quantity every hour, which would pass the 50M included row writes); `ah_daily` keeps the first snapshot of each UTC
@@ -96,7 +97,7 @@ reach the production bundle; grep `dist/` after a build.
 `.wrangler/`. Apply migrations with
 `pnpm exec wrangler d1 migrations apply DB --local`, then seed from CSVs on
 disk (`pnpm db:seed`, files in `.seed/` named `forever_{region}_region_items.csv`),
-then optionally `pnpm db:synth` for 89 days of fake history. Dev never
+then optionally `pnpm db:synth` for 89 days of fake region history plus 90 days of per-house ruleset scans and Blizzard rows for the 500 most sold items (it skips house days that already have a scan). Dev never
 downloads TSM files. Build scripts for `workerd` and `sharp` are allowed in
 `pnpm-workspace.yaml` (`allowBuilds`), which pnpm 12 reads instead of
 `package.json`.

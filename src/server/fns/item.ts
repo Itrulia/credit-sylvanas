@@ -1,6 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
 import { createServerFn } from '@tanstack/react-start'
-import { realmsFor } from '#/config/realms'
 import { db } from '../db/client.ts'
 import { itemHistory } from '../queries/history.ts'
 import { getItem as getItemSql } from '../queries/item.ts'
@@ -12,7 +11,7 @@ export const getItem = createServerFn({ method: 'GET' })
   .validator(ItemInput)
   .handler(async ({ data }): Promise<ItemResult> => {
     cachePublic()
-    return getItemSql(db(), data, Date.now(), realmsFor(data.region))
+    return getItemSql(db(), data, Date.now())
   })
 
 export const itemQuery = (input: ItemInput) =>

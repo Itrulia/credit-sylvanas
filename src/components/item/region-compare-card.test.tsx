@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderToString } from 'react-dom/server'
-import type { HistoryPoint, ItemHistory } from '#/server/types'
+import type { HistoryPoint } from '#/server/types'
 import { RegionCompareCard } from './region-compare-card'
 
 beforeAll(() => {
@@ -24,17 +24,14 @@ const points = (n: number): HistoryPoint[] =>
     day: START + i,
     mv: 11_000,
     hist: 10_000,
-    asp: 9_000,
-    spd: 4,
   }))
 const other = (n: number, mv = 10_000) =>
   Array.from({ length: n }, (_, i) => ({ day: START + i, mv }))
 const base = {
   region: 'us' as const,
+  house: 'PvP Alliance',
   range: '30d' as const,
   onRangeChange: vi.fn(),
-  realm: null,
-  realmName: null,
 }
 
 describe('RegionCompareCard', () => {
@@ -66,7 +63,7 @@ describe('RegionCompareCard', () => {
     )
     expect(
       screen.getByText(
-        'In the last 10 days NA averaged 10.0% above the median of 2 regions.',
+        'In the last 10 days PvP Alliance in NA averaged 10.0% above the median of 2 regions.',
       ),
     ).toBeTruthy()
     const legend = screen.getByRole('list', { name: 'Regions' })
@@ -76,7 +73,9 @@ describe('RegionCompareCard', () => {
         .map((li) => li.textContent),
     ).toEqual(['EU', 'NA (this region)'])
     await userEvent.click(screen.getByRole('button', { name: 'Show as table' }))
-    const table = screen.getByRole('table')
+    const table = screen.getByRole('table', {
+      name: /PvP Alliance market value by day/,
+    })
     expect(
       within(table)
         .getAllByRole('columnheader')
@@ -98,44 +97,17 @@ describe('RegionCompareCard', () => {
     expect(html).toContain('>NA<')
   })
 
-  it('compares the realm with the region', () => {
-    const realm: NonNullable<ItemHistory['realm']> = {
-      daily: other(5, 9_900).map((p) => ({ ...p, minBuyout: 9_000 })),
-      scans: [],
-    }
+  it('says when the house history is too new to compare', () => {
     render(
       <RegionCompareCard
         {...base}
-        points={points(10)}
-        others={[]}
-        realm={realm}
-        realmName="Nightslayer"
+        points={points(1)}
+        others={[{ region: 'eu', points: other(10, 9_000) }]}
       />,
     )
+    expect(screen.getByText('Price history starts 2 Nov 2026.')).toBeTruthy()
     expect(
-      screen.getByRole('heading', { name: 'This realm vs region' }),
-    ).toBeTruthy()
-    expect(
-      screen.getByText('Nightslayer averaged 10.0% below the NA market value.'),
-    ).toBeTruthy()
-  })
-
-  it('says when the realm history is too new', () => {
-    const realm: NonNullable<ItemHistory['realm']> = {
-      daily: [{ day: START + 9, mv: 9_000, minBuyout: 8_000 }],
-      scans: [],
-    }
-    render(
-      <RegionCompareCard
-        {...base}
-        points={points(10)}
-        others={[]}
-        realm={realm}
-        realmName="Nightslayer"
-      />,
-    )
-    expect(
-      screen.getByText('Nightslayer history starts 11 Nov 2026.'),
+      screen.getByText('The comparison appears after the second daily scan.'),
     ).toBeTruthy()
   })
 })

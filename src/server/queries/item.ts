@@ -1,42 +1,51 @@
 import '@tanstack/react-start/server-only'
-import { AUCTION_HOUSES } from '../../config/auction-houses.ts'
-import type { RealmConfig } from '../../config/realms.ts'
+import { AUCTION_HOUSES, houseIdFor } from '../../config/auction-houses.ts'
 import { REGIONS } from '../../config/regions.ts'
 import { median } from '../../lib/median.ts'
-import type { Faction, Region } from '../../lib/search.ts'
-import type {
-  HousePrice,
-  ItemResult,
-  RealmPrice,
-  RegionCell,
-} from '../types.ts'
-
-const ORDER: readonly Region[] = REGIONS
+import type { Faction, HouseRuleset, Region } from '../../lib/search.ts'
+import type { HousePrice, ItemResult, RegionCell } from '../types.ts'
 
 export interface ItemArgs {
   region: Region
+  ruleset: HouseRuleset
+  faction: Faction
   itemId: number
-  realm?: string
-  faction?: Faction
 }
 
-interface RealmSql {
+interface TsmRow {
+  region: Region
   realm: string
   faction: Faction
-  updated_at: number | null
+  updated_at: number
   day: number
   market_value: number
-  min_buyout: number
-  recent: number
   historical: number | null
+  recent: number | null
+  min_buyout: number | null
 }
 
-const REALM_PRICE = `SELECT realm, faction, max(updated_at) AS updated_at, day, market_value, min_buyout, recent,
-    NULLIF(historical, 0) AS historical
-  FROM realm_snapshots
-  WHERE region = ?1 AND realm = ?2 AND faction = ?3 AND item_id = ?4 AND updated_at >= ?5`
+interface LiveRow {
+  region: Region
+  house_id: number
+  min_buyout: number
+  quantity: number
+  listings: number
+}
 
-export const CURRENT_SQL = `SELECT day, market_value, historical, avg_sale_price, sale_rate, sold_per_day, updated_at
+// The latest scan of every house in every region within 90 days, one row each.
+// Bare columns with max(): SQLite returns them from the max(updated_at) row.
+// INDEXED BY: see gotchas.md, the planner has no statistics on D1. The IN
+// lists name every house so each seek ends at the day clamp (plan.test.ts).
+export const TSM_SQL = `SELECT region, realm, faction, max(updated_at) AS updated_at, day, market_value,
+    NULLIF(historical, 0) AS historical, NULLIF(recent, 0) AS recent, NULLIF(min_buyout, 0) AS min_buyout
+  FROM realm_snapshots INDEXED BY realm_snapshots_item
+  WHERE item_id = ?1 AND region IN (SELECT value FROM json_each(?3))
+    AND realm IN (SELECT value FROM json_each(?4)) AND faction IN ('alliance', 'horde')
+    AND day >= ?2 - 89
+  GROUP BY region, realm, faction`
+
+// region-wide: TSM's region file covers every house of the region together
+export const REGION_SALES_SQL = `SELECT day, avg_sale_price, sale_rate, sold_per_day, updated_at
   FROM region_snapshots INDEXED BY region_snapshots_item
   WHERE item_id = ?1 AND region = ?2
     AND day >= (SELECT max(day) FROM region_snapshots WHERE region = ?2) - 89
@@ -49,133 +58,110 @@ const HOUSE_SNAPSHOTS = `SELECT h.value AS house_id,
      ORDER BY id DESC LIMIT 1) AS snapshot_at
   FROM json_each(?2) AS h`
 
-const HOUSE_ITEMS = `SELECT house_id, min_buyout, quantity FROM ah_items
-  WHERE region = ?1 AND item_id = ?2`
+const LIVE_SQL = `SELECT region, house_id, min_buyout, quantity, listings FROM ah_items
+  WHERE region IN (SELECT value FROM json_each(?1)) AND item_id = ?2`
 
-const toRealmPrice = (r: RealmSql | undefined): RealmPrice | null =>
-  r && r.updated_at != null
-    ? {
-        realm: r.realm,
-        faction: r.faction,
-        updatedAt: r.updated_at,
-        day: r.day,
-        mv: r.market_value,
-        minBuyout: r.min_buyout,
-        recent: r.recent,
-        historical: r.historical,
-      }
-    : null
+// realm_snapshots_scan: the newest scan of the house, any item
+const HOUSE_LAST_SQL = `SELECT max(updated_at) AS t FROM realm_snapshots
+  WHERE region = ?1 AND realm = ?2 AND faction = ?3`
 
-/**
- * One item in one region plus the cross-region strip and realm prices.
- * `realms` are the configured realms of the region (both factions each).
- */
+/** One item in one auction house, plus every house of the region and this house elsewhere. */
 export async function getItem(
   db: D1Database,
-  { region, itemId, realm, faction }: ItemArgs,
+  { region, ruleset, faction, itemId }: ItemArgs,
   nowMs: number,
-  realms: readonly RealmConfig[] = [],
 ): Promise<ItemResult> {
   const today = Math.floor(nowMs / 86_400_000)
-  const since = Math.floor(nowMs / 1000) - 90 * 86_400
-  const pairs = realms.flatMap((r) =>
-    (['alliance', 'horde'] as const).map((f) => [r.slug, f] as const),
-  )
-  const [item, current, strip, snapshots, houseItems, ...realmRows] =
-    await db.batch<Record<string, unknown>>([
-      db.prepare('SELECT id, name FROM items WHERE id = ?1').bind(itemId),
-      db.prepare(CURRENT_SQL).bind(itemId, region),
-      // bare columns with max(): SQLite returns them from the max(day) row
-      db
-        .prepare(
-          `SELECT region, max(day) AS day, market_value, historical, sold_per_day, updated_at
-         FROM region_snapshots WHERE item_id = ?1 AND day >= ?2 - 89 GROUP BY region`,
-        )
-        .bind(itemId, today),
-      db
-        .prepare(HOUSE_SNAPSHOTS)
-        .bind(region, JSON.stringify(AUCTION_HOUSES.map((h) => h.id))),
-      db.prepare(HOUSE_ITEMS).bind(region, itemId),
-      ...pairs.map(([slug, f]) =>
-        db.prepare(REALM_PRICE).bind(region, slug, f, itemId, since),
+  const [item, tsm, sales, snapshots, live, last] = await db.batch<
+    Record<string, unknown>
+  >([
+    db.prepare('SELECT id, name FROM items WHERE id = ?1').bind(itemId),
+    db
+      .prepare(TSM_SQL)
+      .bind(
+        itemId,
+        today,
+        JSON.stringify(REGIONS),
+        JSON.stringify([...new Set(AUCTION_HOUSES.map((h) => h.realm))]),
       ),
-    ])
+    db.prepare(REGION_SALES_SQL).bind(itemId, region),
+    db
+      .prepare(HOUSE_SNAPSHOTS)
+      .bind(region, JSON.stringify(AUCTION_HOUSES.map((h) => h.id))),
+    db.prepare(LIVE_SQL).bind(JSON.stringify(REGIONS), itemId),
+    db.prepare(HOUSE_LAST_SQL).bind(region, ruleset, faction),
+  ])
 
-  const cur = current.results[0] as Record<string, number> | undefined
-  const byRegion = new Map(
-    (
-      strip.results as {
-        region: Region
-        day: number
-        market_value: number
-        historical: number
-        sold_per_day: number
-        updated_at: number
-      }[]
-    ).map((r) => [r.region, r]),
-  )
-  const mid = median(
-    [...byRegion.values()].map((r) => r.market_value).filter((v) => v > 0),
-  )
-  const listed = [...byRegion.values()].filter((r) => r.market_value > 0).length
-  const regions = ORDER.map((code): RegionCell => {
-    const r = byRegion.get(code)
-    return {
-      region: code,
-      day: r?.day ?? null,
-      mv: r?.market_value ?? null,
-      hist: r?.historical ?? null,
-      spd: r?.sold_per_day ?? null,
-      updatedAt: r?.updated_at ?? null,
-      index:
-        r && mid && listed >= 2 && r.market_value > 0
-          ? r.market_value / mid - 1
-          : null,
-    }
-  })
-  const allRealms = realmRows
-    .map((r) => toRealmPrice(r.results[0] as unknown as RealmSql | undefined))
-    .filter((r): r is RealmPrice => r !== null)
+  const scans = tsm.results as unknown as TsmRow[]
+  const scanOf = (r: Region, slug: string, f: Faction) =>
+    scans.find((s) => s.region === r && s.realm === slug && s.faction === f)
+  const listings = live.results as unknown as LiveRow[]
+  const listingOf = (r: Region, houseId: number | undefined) =>
+    listings.find((l) => l.region === r && l.house_id === houseId)
+  const priceOf = (l: LiveRow | undefined) =>
+    l && l.quantity > 0 && l.min_buyout > 0 ? l.min_buyout : null
   const snapshotAt = new Map(
     (
       snapshots.results as { house_id: number; snapshot_at: number | null }[]
     ).map((r) => [r.house_id, r.snapshot_at]),
   )
-  const byHouse = new Map(
-    (
-      houseItems.results as {
-        house_id: number
-        min_buyout: number
-        quantity: number
-      }[]
-    ).map((r) => [r.house_id, r]),
-  )
-  const houses = [...snapshotAt.values()].some((at) => at !== null)
-    ? AUCTION_HOUSES.map((h): HousePrice => {
-        const l = byHouse.get(h.id)
-        const quantity = l?.quantity ?? 0
-        return {
-          houseId: h.id,
-          faction: h.faction,
-          realm: h.realm,
-          minBuyout:
-            l && quantity > 0 && l.min_buyout > 0 ? l.min_buyout : null,
-          quantity,
-          snapshotAt: snapshotAt.get(h.id) ?? null,
-          mv:
-            allRealms.find(
-              (r) => r.realm === h.realm && r.faction === h.faction,
-            )?.mv ?? null,
-        }
-      })
-    : []
+
+  const houseId = houseIdFor(ruleset, faction)
+  const own = scanOf(region, ruleset, faction)
+  const ownListing = listingOf(region, houseId)
+  const houses = AUCTION_HOUSES.map((h): HousePrice => {
+    const l = listingOf(region, h.id)
+    return {
+      houseId: h.id,
+      faction: h.faction,
+      realm: h.realm,
+      minBuyout: priceOf(l),
+      quantity: l?.quantity ?? 0,
+      snapshotAt: snapshotAt.get(h.id) ?? null,
+      mv: scanOf(region, h.realm, h.faction)?.market_value ?? null,
+    }
+  })
+
+  const values = REGIONS.map((r) => scanOf(r, ruleset, faction)?.market_value)
+  const listed = values.filter((v): v is number => v !== undefined && v > 0)
+  const mid = median(listed)
+  const regions = REGIONS.map((r, i): RegionCell => {
+    const mv = values[i] ?? null
+    return {
+      region: r,
+      mv,
+      quantity: listingOf(r, houseId)?.quantity ?? 0,
+      index: mv && mid && listed.length >= 2 ? mv / mid - 1 : null,
+    }
+  })
+
+  const cur = sales.results[0] as Record<string, number> | undefined
+  const lastScan = (last.results[0] as { t: number | null } | undefined)?.t
   const row = item.results[0] as { id: number; name: string } | undefined
   return {
     item: row ? { id: row.id, name: row.name } : null,
-    current: cur
+    tsm: own
       ? {
-          mv: cur.market_value,
-          hist: cur.historical,
+          mv: own.market_value,
+          hist: own.historical,
+          recent: own.recent,
+          minBuyout: own.min_buyout,
+          updatedAt: own.updated_at,
+          day: own.day,
+        }
+      : null,
+    live: ownListing
+      ? {
+          minBuyout: priceOf(ownListing),
+          quantity: ownListing.quantity,
+          listings: ownListing.listings,
+          snapshotAt:
+            houseId === undefined ? null : (snapshotAt.get(houseId) ?? null),
+        }
+      : null,
+    houseLastDay: lastScan == null ? null : Math.floor(lastScan / 86_400),
+    regionSales: cur
+      ? {
           asp: cur.avg_sale_price,
           saleRate: cur.sale_rate,
           spd: cur.sold_per_day,
@@ -183,11 +169,7 @@ export async function getItem(
           day: cur.day,
         }
       : null,
-    lastSeenDay: cur?.day ?? null,
-    regions,
-    realm:
-      allRealms.find((r) => r.realm === realm && r.faction === faction) ?? null,
-    realms: allRealms,
     houses,
+    regions,
   }
 }

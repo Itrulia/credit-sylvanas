@@ -6,24 +6,23 @@ import {
 import type { NotFoundRouteProps } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { houseLabelFor } from '#/config/houses'
+import { houseLabel, houseLabelFor } from '#/config/houses'
 import { REGION_INFO, regionLabel } from '#/config/regions'
-import { findRealm } from '#/config/realms'
 import { Freshness } from '#/components/freshness'
 import { FavouriteButton } from '#/components/item/favourite-button'
 import { Icon } from '#/components/icon'
 import { WowheadLink } from '#/components/wowhead-link'
 import { Badge } from '#/components/ui/badge'
 import { InfoPopover } from '#/components/info-popover'
-import { ItemNotFound } from '#/components/item/item-not-found'
+import { ItemNotFound, NotInHouse } from '#/components/item/item-not-found'
 import { PriceBlock, isVolatile } from '#/components/item/price-block'
 import { HousePrices } from '#/components/item/house-prices'
-import { RealmPrices } from '#/components/item/realm-prices'
+import { itemPageState } from '#/components/item/page-state'
 import { RegionStrip } from '#/components/item/region-strip'
 import { StatsGrid } from '#/components/item/stats-grid'
 import { m } from '#/paraglide/messages.js'
 import { track } from '#/lib/analytics'
-import { formatDate, formatNumber } from '#/lib/format'
+import { formatDate } from '#/lib/format'
 import { formatMoney, moneyText } from '#/lib/money'
 import { ITEM_DEFAULTS, ItemIdParam, itemSearch } from '#/lib/search'
 import type { Faction, HouseRuleset, Region } from '#/lib/search'
@@ -31,7 +30,6 @@ import { rememberRecent } from '#/lib/saved-items'
 import { breadcrumbLd, pageHead } from '#/lib/seo'
 import { itemName } from '#/lib/wowhead'
 import { itemHistoryQuery, itemQuery } from '#/server/fns/item'
-import { regionStatusQuery } from '#/server/fns/status'
 
 export const Route = createFileRoute(
   '/$region/$ruleset/$faction/items/$itemId',
@@ -48,18 +46,29 @@ export const Route = createFileRoute(
   },
   // the four ranges filter the 90-day payload in render and never refetch
   loader: async ({ context }) => {
-    const input = itemInput(context)
-    const item = await context.queryClient.ensureQueryData(itemQuery(input))
-    if (!item.item || !item.current) {
+    const { region, ruleset, faction, itemId } = context
+    const item = await context.queryClient.ensureQueryData(
+      itemQuery({ region, ruleset, faction, itemId }),
+    )
+    const state = itemPageState(item)
+    // another house, or this house in another region, is a 200 (NotInHouse)
+    if (!item.item || state === 'notFound') {
       throw notFound({
-        data: { kind: 'item', value: String(context.itemId), item: item.item },
+        data: { kind: 'item', value: String(itemId), item: item.item },
       })
     }
-    void context.queryClient.prefetchQuery(itemHistoryQuery(input))
+    const listed = state === 'listed'
+    if (listed) {
+      void context.queryClient.prefetchQuery(
+        itemHistoryQuery({ region, ruleset, faction, itemId }),
+      )
+    }
     return {
       name: itemName(item.item.name, item.item.id),
-      mv: item.current.mv,
-      spd: item.current.spd,
+      listed,
+      // the headline price: TSM's market value, else the live lowest buyout
+      value: item.tsm?.mv ?? item.live?.minBuyout ?? null,
+      kind: item.tsm ? 'value' : item.live?.minBuyout ? 'buyout' : 'none',
     }
   },
   head: ({ params, loaderData }) => {
@@ -68,16 +77,23 @@ export const Route = createFileRoute(
     }
     const region = regionLabel(params.region)
     const house = houseLabelFor(params.ruleset, params.faction)
-    const { name, mv, spd } = loaderData
+    const { name, value, kind, listed } = loaderData
     const base = `/${params.region}/${params.ruleset}/${params.faction}`
+    if (!listed) {
+      return pageHead(
+        m.item_notInHouseHeadTitle({ name, region, house }),
+        undefined,
+        true,
+      )
+    }
     const head = pageHead(
       m.item_headTitle({ name, region, house }),
       m.item_headDescription({
         name,
         region,
         house,
-        value: moneyText(formatMoney(mv)),
-        sold: formatNumber(spd, spd < 10 ? 1 : 0),
+        kind,
+        value: value === null ? '' : moneyText(formatMoney(value)),
       }),
     )
     return {
@@ -95,24 +111,10 @@ export const Route = createFileRoute(
   notFoundComponent: ItemMissing,
 })
 
-// the house's realm views still come from the realm file named by the ruleset
-const itemInput = (house: {
-  region: Region
-  ruleset: HouseRuleset
-  faction: Faction
-  itemId: number
-}) => ({
-  region: house.region,
-  itemId: house.itemId,
-  realm: house.ruleset,
-  faction: house.faction,
-})
-
 function ItemDetail() {
   const { region, ruleset, faction, itemId } = Route.useRouteContext()
-  const input = itemInput({ region, ruleset, faction, itemId })
+  const input = { region, ruleset, faction, itemId }
   const { data } = useSuspenseQuery(itemQuery(input))
-  const { data: status } = useSuspenseQuery(regionStatusQuery({ region }))
   useEffect(() => track('item_view', { itemId, region }), [itemId, region])
   const storedName = data.item?.name
   useEffect(() => {
@@ -120,13 +122,26 @@ function ItemDetail() {
       rememberRecent({ region, ruleset, faction, itemId, name: storedName })
     }
   }, [faction, itemId, region, ruleset, storedName])
-  if (!data.item || !data.current) {
+  if (!data.item) {
     return null
   }
-  const { item, current } = data
-  const name = REGION_INFO[region].name
-  const realmName = findRealm(region, ruleset)?.name ?? ruleset
-  const dropped = status.lastDay !== null && current.day < status.lastDay
+  const { item, tsm } = data
+  if (itemPageState(data) !== 'listed') {
+    return (
+      <NotInHouse
+        region={region}
+        ruleset={ruleset}
+        faction={faction}
+        item={item}
+        houses={data.houses}
+        regions={data.regions}
+      />
+    )
+  }
+  const shortHouse = houseLabel(ruleset, faction)
+  const house = `${REGION_INFO[region].name} ${shortHouse}`
+  const dropped =
+    tsm !== null && data.houseLastDay !== null && tsm.day < data.houseLastDay
   return (
     <div className="page-wrap py-6">
       <header className="flex flex-col gap-2">
@@ -145,7 +160,7 @@ function ItemDetail() {
             itemId={item.id}
             name={item.name}
           />
-          {isVolatile(current.mv, current.hist) && (
+          {tsm && isVolatile(tsm.mv, tsm.hist) && (
             <span className="inline-flex items-center">
               <Badge variant="outline">{m.item_volatileBadge()}</Badge>
               <InfoPopover term="volatile" />
@@ -163,49 +178,49 @@ function ItemDetail() {
           <p>
             <strong>
               {m.item_droppedTitle({
-                region: name,
-                date: formatDate(status.lastDay ?? current.day),
+                house,
+                date: formatDate(data.houseLastDay ?? tsm.day),
               })}
             </strong>{' '}
-            {m.item_droppedBody({ date: formatDate(current.day) })}
+            {m.item_droppedBody({ date: formatDate(tsm.day) })}
           </p>
         </div>
       )}
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="lg:col-span-8">
-          <PriceBlock current={current} />
-          <p className="mt-2 text-sm text-muted-foreground">
-            {m.item_regionAverageNote({ region: name })}
-          </p>
+          <PriceBlock
+            tsm={tsm}
+            live={data.live}
+            regionSales={data.regionSales}
+            region={region}
+            house={house}
+          />
         </div>
         <div className="lg:col-span-4">
           <RegionStrip
             itemId={item.id}
             region={region}
+            house={shortHouse}
             regions={data.regions}
           />
         </div>
       </div>
 
-      <StatsGrid input={input} realmName={realmName} />
+      <StatsGrid input={input} house={house} />
 
-      <HousePrices region={region} houses={data.houses} />
-
-      {/* the houses table shows the same realms with TSM's value */}
-      {data.houses.length === 0 && (
-        <RealmPrices
-          region={region}
-          realms={data.realms}
-          realm={ruleset}
-          faction={faction}
-        />
-      )}
+      <HousePrices
+        region={region}
+        ruleset={ruleset}
+        faction={faction}
+        itemId={item.id}
+        houses={data.houses}
+      />
 
       <Freshness
         className="mt-8"
-        updatedAt={current.updatedAt}
-        fetchedAt={status.fetchedAt}
+        updatedAt={tsm?.updatedAt ?? null}
+        fetchedAt={null}
       />
     </div>
   )
@@ -239,8 +254,13 @@ function KnownIdMissing(props: {
   faction: Faction
   itemId: number
 }) {
-  const { region, itemId } = props
   // the loader already put this result in the cache
-  const { data } = useSuspenseQuery(itemQuery(itemInput(props)))
-  return <ItemNotFound region={region} value={String(itemId)} result={data} />
+  const { data } = useSuspenseQuery(itemQuery(props))
+  return (
+    <ItemNotFound
+      region={props.region}
+      value={String(props.itemId)}
+      result={data}
+    />
+  )
 }

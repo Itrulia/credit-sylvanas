@@ -11,6 +11,8 @@ export interface DeltaProps {
   compact?: boolean
   /** what `vsMedian` compares against, read out by screen readers */
   reference?: string
+  /** why there is no value, read out by screen readers */
+  reason?: string
   className?: string
 }
 
@@ -49,13 +51,14 @@ export function Delta({
   mode = 'change',
   compact,
   reference = m.shell_deltaDefaultReference(),
+  reason = m.shell_deltaNoHistory(),
   className,
 }: DeltaProps) {
   if (value === null || !Number.isFinite(value)) {
     return (
       <span className={cn('num text-muted-foreground', className)}>
         <span aria-hidden="true">—</span>
-        <span className="sr-only">{m.shell_deltaNoHistory()}</span>
+        <span className="sr-only">{reason}</span>
       </span>
     )
   }

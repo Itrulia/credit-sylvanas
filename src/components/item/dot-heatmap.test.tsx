@@ -2,34 +2,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { HistoryPoint, ItemHistory } from '#/server/types'
 import { HeatmapCard } from './dot-heatmap'
 
 afterEach(cleanup)
 
 const START = Date.parse('2026-11-02T00:00:00Z') / 86_400_000 // a Monday
-const points = (n: number, spd = (i: number) => 3 + (i % 7)): HistoryPoint[] =>
-  Array.from({ length: n }, (_, i) => ({
-    day: START + i,
-    mv: 10_000 + (i % 7) * 500,
-    hist: 10_000,
-    asp: 9_000,
-    spd: spd(i),
-  }))
-const realmScans = (days: number): NonNullable<ItemHistory['realm']> => ({
-  daily: [],
-  scans: Array.from({ length: days * 2 }, (_, i) => ({
-    t: (START + Math.floor(i / 2)) * 86_400 + (i % 2 ? 14 : 2) * 3600,
-    mv: 9_000 + i * 10,
-  })),
-})
+const points = (n: number, value = (i: number) => 10_000 + (i % 7) * 500) =>
+  Array.from({ length: n }, (_, i) => ({ day: START + i, value: value(i) }))
 
 const base = {
   region: 'us' as const,
+  house: 'NA PvP Alliance',
   range: '90d' as const,
   onRangeChange: vi.fn(),
-  realm: null,
-  realmName: null,
 }
 
 describe('HeatmapCard', () => {
@@ -38,7 +23,11 @@ describe('HeatmapCard', () => {
     expect(
       screen.getByText('The heatmap needs a week of daily updates.'),
     ).toBeTruthy()
-    expect(screen.getByText(/We have 6 of 7 for this item in NA/)).toBeTruthy()
+    expect(
+      screen.getByText(
+        /We have 6 of 7 for this item on the NA PvP Alliance auction house/,
+      ),
+    ).toBeTruthy()
     expect(screen.queryByRole('img')).toBeNull()
   })
 
@@ -104,61 +93,39 @@ describe('HeatmapCard', () => {
     expect(table.textContent).not.toMatch(/cross-region/)
   })
 
-  it('switches card 3 to the hourly layout at 7 realm days', () => {
-    render(
-      <HeatmapCard
-        {...base}
-        kind="value"
-        points={points(14)}
-        realm={realmScans(7)}
-        realmName="Nightslayer"
-      />,
-    )
-    expect(
-      screen.getByText(/weekday and hour \(UTC\) on Nightslayer, from 7 days/),
-    ).toBeTruthy()
-    expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(
-      /:00 UTC/,
-    )
-  })
-
-  it('stays daily with 6 realm days and says when hourly starts', () => {
-    render(
-      <HeatmapCard
-        {...base}
-        kind="value"
-        points={points(14)}
-        realm={realmScans(6)}
-        realmName="Nightslayer"
-      />,
-    )
-    expect(
-      screen.getByText(
-        /Hourly view for Nightslayer starts after 7 days of scans \(6 so far\)\./,
-      ),
-    ).toBeTruthy()
-    expect(screen.getByRole('img').querySelectorAll('rect')).toHaveLength(14)
-  })
-
   it('shows no recorded sales on card 4 when every value is 0', () => {
     render(<HeatmapCard {...base} kind="sales" points={points(14, () => 0)} />)
     expect(screen.getByText('No recorded sales in this range.')).toBeTruthy()
     expect(screen.queryByRole('img')).toBeNull()
   })
 
-  it('keeps card 4 region-wide with a realm', () => {
+  it('labels card 4 region-wide, even before a week of data', () => {
     render(
       <HeatmapCard
         {...base}
         kind="sales"
-        points={points(14)}
-        realm={realmScans(7)}
-        realmName="Nightslayer"
+        points={points(14, (i) => 3 + (i % 7))}
       />,
     )
-    expect(screen.getByText(/Sales are only published per region/)).toBeTruthy()
+    expect(
+      screen.getByText(/these sales cover all NA auction houses/),
+    ).toBeTruthy()
     expect(
       screen.getByText(/redder means more sales than usual, bluer fewer/),
     ).toBeTruthy()
+    cleanup()
+    // the progress sentence names the region once, no second note
+    render(<HeatmapCard {...base} kind="sales" points={points(3)} />)
+    expect(
+      screen.queryByText(/these sales cover all NA auction houses/),
+    ).toBeNull()
+    expect(screen.getAllByText(/all NA auction houses/)).toHaveLength(1)
+  })
+
+  it('names no first-week date for a house without TSM history', () => {
+    render(<HeatmapCard {...base} kind="value" points={[]} />)
+    expect(screen.getByText(/We have 0 of 7/)).toBeTruthy()
+    expect(screen.queryByText(/first full week ends/)).toBeNull()
+    expect(screen.queryByText(/1970/)).toBeNull()
   })
 })

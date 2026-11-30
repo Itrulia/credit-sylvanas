@@ -1,14 +1,8 @@
 // Pure helpers for the item statistics cards (DESIGN §5): range filter,
-// weekday and hour bucketing, dot radius and the summary sentences.
+// weekday bucketing and the summary sentences.
 import { REGION_INFO } from '#/config/regions'
 import { m } from '#/paraglide/messages.js'
-import {
-  DAY_SECONDS,
-  formatDate,
-  formatDay,
-  formatNumber,
-  formatPct,
-} from '#/lib/format'
+import { formatDate, formatDay, formatNumber, formatPct } from '#/lib/format'
 import { median } from '#/lib/median'
 import { formatMoney, moneyText } from '#/lib/money'
 import type { Region, StatRange } from '#/lib/search'
@@ -56,14 +50,10 @@ export interface DotCell {
   col: number
   row: number
   value: number
-  /** daily layout */
-  day?: number
-  /** hourly layout, UTC */
-  hour?: number
+  day: number
 }
 
 export interface DotGrid {
-  layout: 'daily' | 'hourly'
   columns: { key: number; label: string }[]
   rows: string[]
   cells: DotCell[]
@@ -82,7 +72,6 @@ export function dailyGrid(points: readonly { day: number; value: number }[]) {
     ? Math.floor((mondayOf(points.at(-1)!.day) - start) / 7) + 1
     : 0
   const grid: DotGrid = {
-    layout: 'daily',
     columns: Array.from({ length: weeks }, (_, i) => ({
       key: start + i * 7,
       label: formatDay(start + i * 7),
@@ -100,48 +89,6 @@ export function dailyGrid(points: readonly { day: number; value: number }[]) {
   return grid
 }
 
-const pad = (n: number) => String(n).padStart(2, '0')
-
-/** 7 weekday rows by one column per UTC scan hour seen; each cell the mean value. */
-export function hourlyGrid(scans: readonly { t: number; mv: number }[]) {
-  const slots = new Map<
-    string,
-    { row: number; hour: number; sum: number; n: number }
-  >()
-  const hours = new Set<number>()
-  const days = new Set<number>()
-  for (const s of scans) {
-    const day = Math.floor(s.t / DAY_SECONDS)
-    const hour = new Date(s.t * 1000).getUTCHours()
-    const row = weekdayOf(day)
-    hours.add(hour)
-    days.add(day)
-    const key = `${row}:${hour}`
-    const slot = slots.get(key) ?? { row, hour, sum: 0, n: 0 }
-    slot.sum += s.mv
-    slot.n += 1
-    slots.set(key, slot)
-  }
-  const cols = [...hours].sort((a, b) => a - b)
-  const cells = [...slots.values()]
-    .map((s) => ({
-      col: cols.indexOf(s.hour),
-      row: s.row,
-      value: s.sum / s.n,
-      hour: s.hour,
-    }))
-    .sort((a, b) => a.row - b.row || a.col - b.col)
-  const grid: DotGrid = {
-    layout: 'hourly',
-    columns: cols.map((h) => ({ key: h, label: pad(h) })),
-    rows: WEEKDAYS,
-    cells,
-    median: rangeMedian(cells.map((c) => c.value)),
-    days: days.size,
-  }
-  return grid
-}
-
 // within +-0.5% counts as flat, as in <Delta>
 const FLAT = 0.005
 const money = (copper: number) => moneyText(formatMoney(copper))
@@ -151,9 +98,10 @@ const pct = (ratio: number) => formatPct(ratio, { sign: false })
 const mean = (values: readonly number[]) =>
   values.reduce((a, b) => a + b, 0) / values.length
 
-/** Card 1 summary. Pass `spd` for region points; realm points have no sales. */
+/** Card 1 summary of the TSM market value, plus the Blizzard quantities when there are any. */
 export function valueSummary(
-  points: readonly { day: number; mv: number; spd?: number }[],
+  points: readonly { day: number; mv: number }[],
+  quantities: readonly number[] = [],
 ) {
   const last = points.at(-1)
   if (!last) {
@@ -175,10 +123,9 @@ export function valueSummary(
         }),
     m.item_valueLow({ value: money(low.mv), date: formatDay(low.day) }),
   ]
-  const sales = points.flatMap((p) => (p.spd === undefined ? [] : [p.spd]))
-  if (sales.length) {
-    const avg = mean(sales)
-    parts.push(m.item_valueSold({ n: formatNumber(avg, avg < 10 ? 1 : 0) }))
+  if (quantities.length) {
+    const avg = mean(quantities)
+    parts.push(m.item_valueListed({ n: formatNumber(avg, avg < 10 ? 1 : 0) }))
   }
   return parts.join(' ')
 }
@@ -190,6 +137,8 @@ export function compareSummary(
   own: Series,
   others: readonly { region: Region; points: Series }[],
   region: Region,
+  /** "PvP Alliance": the house compared across regions */
+  house: string,
   days: number,
 ) {
   const ratios: number[] = []
@@ -210,36 +159,16 @@ export function compareSummary(
   return m.item_compareSummary({
     days,
     region: REGION_INFO[region].name,
+    house,
     pct: pct(avg),
     side: side(avg),
     k,
   })
 }
 
-export function realmCompareSummary(
-  realm: Series,
-  regionPoints: Series,
-  realmName: string,
-  region: Region,
-) {
-  const byDay = new Map(regionPoints.map((p) => [p.day, p.mv]))
-  const ratios = realm.flatMap((p) => {
-    const r = byDay.get(p.day)
-    return r ? [p.mv / r - 1] : []
-  })
-  const avg = ratios.length ? mean(ratios) : 0
-  return m.item_realmCompareSummary({
-    realm: realmName,
-    pct: pct(avg),
-    side: side(avg),
-    region: REGION_INFO[region].name,
-  })
-}
-
 /**
- * Highest and lowest slot. Hourly realm scans can show a weekday and hour
- * pattern; daily region values are TSM multi-day averages, so the daily
- * layout names days, never a weekday.
+ * Highest and lowest day. TSM values are multi-day averages, so the summary
+ * names days, never a weekday.
  */
 export function heatmapSummary(grid: DotGrid, range: StatRange) {
   if (!grid.median || grid.cells.length === 0) {
@@ -247,10 +176,7 @@ export function heatmapSummary(grid: DotGrid, range: StatRange) {
   }
   const ref = grid.median
   const slots = grid.cells.map((c) => ({
-    label:
-      grid.layout === 'hourly'
-        ? m.item_hourlySlotLabel({ weekday: c.row, hour: pad(c.hour ?? 0) })
-        : formatDate(c.day ?? 0),
+    label: formatDate(c.day),
     value: c.value,
   }))
   const hi = slots.reduce((a, b) => (b.value > a.value ? b : a))
@@ -258,19 +184,15 @@ export function heatmapSummary(grid: DotGrid, range: StatRange) {
   const hiR = hi.value / ref - 1
   const loR = lo.value / ref - 1
   if (Math.abs(hiR) < FLAT && Math.abs(loR) < FLAT) {
-    return grid.layout === 'hourly'
-      ? m.item_heatmapFlatHourly()
-      : m.item_heatmapFlatDaily({ days: RANGE_DAYS[range] })
+    return m.item_heatmapFlatDaily({ days: RANGE_DAYS[range] })
   }
-  const extremes = {
+  return m.item_heatmapDailySummary({
     hi: hi.label,
     hiPct: pct(hiR),
     hiSide: side(hiR),
     lo: lo.label,
     loPct: pct(loR),
     loSide: side(loR),
-  }
-  return grid.layout === 'hourly'
-    ? m.item_heatmapHourlySummary(extremes)
-    : m.item_heatmapDailySummary({ ...extremes, days: RANGE_DAYS[range] })
+    days: RANGE_DAYS[range],
+  })
 }

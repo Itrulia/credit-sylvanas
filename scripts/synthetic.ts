@@ -65,3 +65,40 @@ export function walkBack(
   }
   return out
 }
+
+export interface HouseDay {
+  day: number
+  mv: number
+  hist: number
+  recent: number
+  minBuyout: number
+  quantity: number
+}
+
+/**
+ * 90 days (D-89 ... D) of one item in one auction house, oldest first: the
+ * real region row on day D, then the region walk, both scaled by a fixed
+ * per-house offset within +-10%. Quantity follows the walk's sold/day.
+ */
+export function houseDays(
+  region: string,
+  house: string,
+  row: RealRow,
+  realDay: number,
+): HouseDay[] {
+  const offset =
+    0.9 + mulberry32(seedOf(`offset:${region}:${house}:${row.itemId}`))() * 0.2
+  return [row, ...walkBack(`${region}:${house}`, row, realDay)]
+    .map((r, k) => {
+      const mv = Math.max(1, Math.round(r.mv * offset))
+      return {
+        day: realDay - k,
+        mv,
+        hist: Math.round(r.hist * offset),
+        recent: Math.round(mv * 1.02),
+        minBuyout: Math.round(mv * 0.97),
+        quantity: Math.max(1, Math.round(r.spd * 4)),
+      }
+    })
+    .reverse()
+}

@@ -8,7 +8,7 @@ import { Money } from '#/components/money'
 import { m } from '#/paraglide/messages.js'
 import { formatDate, formatDayLong } from '#/lib/format'
 import type { Region, StatRange } from '#/lib/search'
-import type { HistoryPoint, ItemHistory } from '#/server/types'
+import type { ItemHistory } from '#/server/types'
 import {
   CHART_HEIGHT,
   CHART_INITIAL_WIDTH,
@@ -19,12 +19,7 @@ import {
   moneyAxis,
 } from './chart-parts'
 import { CardNote, StatCard, StatTable } from './stat-card'
-import {
-  compareSummary,
-  inRange,
-  rangeNote,
-  realmCompareSummary,
-} from './stats'
+import { compareSummary, inRange, rangeNote } from './stats'
 
 // fixed per region, so a region looks the same on every item
 const DASH: Record<Region, string | undefined> = {
@@ -43,116 +38,82 @@ interface Series {
 }
 
 export interface RegionCompareCardProps {
-  points: HistoryPoint[]
+  /** this house's TSM market value */
+  points: readonly { day: number; mv: number }[]
+  /** the same house in the other regions */
   others: ItemHistory['others']
-  realm: ItemHistory['realm']
-  realmName: string | null
   region: Region
+  /** "PvP Alliance", without the region */
+  house: string
   range: StatRange
   onRangeChange: (range: StatRange) => void
 }
 
-/** Card 2: the item in every region (or this realm against the region). */
+/** Card 2: this house against the same ruleset and faction in the other regions. */
 export function RegionCompareCard({
   points,
   others,
-  realm,
-  realmName,
   region,
+  house,
   range,
   onRangeChange,
 }: RegionCompareCardProps) {
-  const isRealm = realm !== null && realmName !== null
-  const title = isRealm
-    ? m.item_compareRealmTitle()
-    : m.item_compareRegionsTitle()
+  const title = m.item_compareRegionsTitle()
   const name = REGION_INFO[region].name
   const end = points.at(-1)?.day
   const own = inRange(points, range, end)
 
-  let series: Series[]
-  let summary: string
-  let empty = null
-  if (isRealm) {
-    const daily = inRange(realm.daily, range, end)
-    series = [
+  const byRegion = new Map<Region, { day: number; mv: number }[]>([
+    [region, own],
+    ...others.map((o) => [o.region, inRange(o.points, range, end)] as const),
+  ])
+  const series: Series[] = REGIONS.flatMap((r) => {
+    const pts = byRegion.get(r) ?? []
+    if (pts.length < 2) {
+      return []
+    }
+    const current = r === region
+    return [
       {
-        key: 'realm',
-        label: realmName,
-        legend: realmName,
-        color: 'var(--chart-3)',
-        width: 2,
-        points: daily,
-      },
-      {
-        key: 'region',
-        label: name,
-        legend: m.item_regionSeries({ region: name }),
-        color: 'var(--chart-1)',
-        dash: '6 3',
-        width: 1.5,
-        points: own,
+        key: r,
+        label: REGION_INFO[r].name,
+        legend: current
+          ? m.item_thisRegionSeries({ region: REGION_INFO[r].name })
+          : REGION_INFO[r].name,
+        color: `var(--region-${r})`,
+        dash: DASH[r],
+        width: current ? 2.5 : 1.5,
+        points: pts,
       },
     ]
-    summary = realmCompareSummary(daily, own, realmName, region)
-    if (daily.length < 2) {
-      const first = realm.daily[0] as { day: number } | undefined
-      empty = (
-        <CardNote
-          title={
-            first
-              ? m.item_realmHistoryStarts({
-                  realm: realmName,
-                  date: formatDate(first.day),
-                })
-              : m.item_realmNoScans({ realm: realmName })
-          }
-        >
-          <p>{m.item_realmCompareHint()}</p>
-        </CardNote>
-      )
-    }
-  } else {
-    const byRegion = new Map<Region, { day: number; mv: number }[]>([
-      [region, own],
-      ...others.map((o) => [o.region, inRange(o.points, range, end)] as const),
-    ])
-    series = REGIONS.flatMap((r) => {
-      const pts = byRegion.get(r) ?? []
-      if (pts.length < 2) {
-        return []
-      }
-      const current = r === region
-      return [
-        {
-          key: r,
-          label: REGION_INFO[r].name,
-          legend: current
-            ? m.item_thisRegionSeries({ region: REGION_INFO[r].name })
-            : REGION_INFO[r].name,
-          color: `var(--region-${r})`,
-          dash: DASH[r],
-          width: current ? 2.5 : 1.5,
-          points: pts,
-        },
-      ]
-    })
-    const span = own.length ? own.at(-1)!.day - own[0].day + 1 : 0
-    summary = compareSummary(
-      own,
-      series
-        .filter((s) => s.key !== region)
-        .map((s) => ({ region: s.key as Region, points: s.points })),
-      region,
-      span,
+  })
+  const span = own.length ? own.at(-1)!.day - own[0].day + 1 : 0
+  const summary = compareSummary(
+    own,
+    series
+      .filter((s) => s.key !== region)
+      .map((s) => ({ region: s.key as Region, points: s.points })),
+    region,
+    house,
+    span,
+  )
+  let empty = null
+  if (own.length < 2) {
+    // house history is days old: say when it starts instead of a blank chart
+    const first = points[0] as { day: number } | undefined
+    empty = first ? (
+      <CardNote title={m.item_historyStarts({ date: formatDate(first.day) })}>
+        <p>{m.item_compareHint()}</p>
+      </CardNote>
+    ) : (
+      <CardNote title={m.item_compareHint()} />
     )
-    if (series.length < 2) {
-      empty = (
-        <CardNote title={m.item_onlyRegionHistory({ region: name })}>
-          <p>{m.item_otherRegionsHint()}</p>
-        </CardNote>
-      )
-    }
+  } else if (series.length < 2) {
+    empty = (
+      <CardNote title={m.item_onlyRegionHistory({ region: name })}>
+        <p>{m.item_otherRegionsHint()}</p>
+      </CardNote>
+    )
   }
 
   const merged = new Map<number, Record<string, number>>()
@@ -199,12 +160,7 @@ export function RegionCompareCard({
         y: (p) => p.mv,
         color: s.color,
         label: s.label,
-        dots:
-          count <= 6
-            ? 'every'
-            : s.key === region || s.key === 'realm'
-              ? 'last'
-              : 'none',
+        dots: count <= 6 ? 'every' : s.key === region ? 'last' : 'none',
       }),
     ]),
     scales: {
@@ -240,7 +196,7 @@ export function RegionCompareCard({
             <StatTable
               caption={m.item_tableCaption({
                 title,
-                scope: m.item_compareTableScope(),
+                scope: m.item_compareTableScope({ house }),
               })}
               head={[m.item_dayColumn(), ...series.map((s) => s.label)]}
               rows={[...rows].reverse().map((r) => ({
@@ -256,9 +212,7 @@ export function RegionCompareCard({
           )}
         >
           <ul
-            aria-label={
-              isRealm ? m.item_seriesLegend() : m.item_regionsLegend()
-            }
+            aria-label={m.item_regionsLegend()}
             className="flex flex-wrap gap-x-4 gap-y-1 text-micro"
           >
             {series.map((s) => (

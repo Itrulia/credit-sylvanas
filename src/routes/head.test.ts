@@ -63,7 +63,12 @@ describe('region page heads', () => {
         faction: 'alliance',
         itemId: '12360',
       },
-      loaderData: { name: 'Arcanite Bar', mv: 10000, spd: 5 },
+      loaderData: {
+        name: 'Arcanite Bar',
+        listed: true,
+        value: 10000,
+        kind: 'value',
+      },
     })
     const text = (head.meta ?? []).map((m) => m.title ?? m.content).join(' ')
     const crumbs = JSON.parse(head.scripts?.[0]?.children ?? '{}')
@@ -78,6 +83,28 @@ describe('region page heads', () => {
     }
     expect(text).toContain('NA PvP Alliance Forever')
     expect(text).not.toMatch(/\bUS\b/)
+  })
+
+  it('item page outside this house is noindex and names the house once', () => {
+    const head = (Item.options.head as (ctx: unknown) => Head)({
+      params: {
+        region: 'eu',
+        ruleset: 'pvp',
+        faction: 'alliance',
+        itemId: '25',
+      },
+      loaderData: {
+        name: 'Worn Shortsword',
+        listed: false,
+        value: null,
+        kind: 'none',
+      },
+    })
+    const meta = head.meta ?? []
+    expect(meta.find((m) => m.title)?.title).toBe(
+      "Worn Shortsword isn't on the EU PvP Alliance auction house · Credit Sylvanas",
+    )
+    expect(meta).toContainEqual({ name: 'robots', content: 'noindex' })
   })
 
   it('realms page is indexable now that src/config/realms.ts has realms', () => {

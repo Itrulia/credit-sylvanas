@@ -1,4 +1,4 @@
-// Row types returned by server fns. Frozen at the WP0 merge (DESIGN §11).
+// Row types returned by server fns (DESIGN §11, item types per house since §12 WP-H2).
 import type { Faction, Region } from '#/lib/search'
 
 export type ImportKind = 'region' | 'realm'
@@ -106,20 +106,39 @@ export interface ListResult {
   total: number
 }
 
+/** The same house (ruleset and faction) in one region. */
 export interface RegionCell {
   region: Region
-  day: number | null
+  /** TSM market value from the latest scan in the last 90 days */
   mv: number | null
-  hist: number | null
-  spd: number | null
-  updatedAt: number | null
+  /** live Blizzard quantity, 0 when nothing is listed */
+  quantity: number
   /** mv / median(mv of regions with mv > 0) - 1 */
   index: number | null
 }
 
-export interface ItemCurrent {
+/** This house's latest TSM ruleset scan of the item. 0 in the file is null here. */
+export interface HouseTsm {
   mv: number
-  hist: number
+  hist: number | null
+  recent: number | null
+  minBuyout: number | null
+  updatedAt: number
+  day: number
+}
+
+/** This house's live Blizzard listing summary. */
+export interface HouseLive {
+  /** lowest buyout per unit; null when nothing is listed with a buyout */
+  minBuyout: number | null
+  quantity: number
+  listings: number
+  /** the house's latest snapshot, unix s */
+  snapshotAt: number | null
+}
+
+/** Region-wide sales from TSM's region file: every house of the region together. */
+export interface RegionSales {
   asp: number
   saleRate: number
   spd: number
@@ -127,22 +146,11 @@ export interface ItemCurrent {
   day: number
 }
 
-export interface RealmPrice {
-  realm: string
-  faction: Faction
-  updatedAt: number
-  day: number
-  mv: number
-  minBuyout: number
-  recent: number
-  historical: number | null
-}
-
 /** One Blizzard auction house's listings of an item, from the latest snapshot. */
 export interface HousePrice {
   houseId: number
   faction: Faction
-  /** slug of the ruleset realm the house serves, see src/config/realms.ts */
+  /** ruleset slug of the house, see src/config/realms.ts */
   realm: string
   /** lowest buyout per unit; null when nothing is listed with a buyout */
   minBuyout: number | null
@@ -155,33 +163,41 @@ export interface HousePrice {
 
 export interface ItemResult {
   item: { id: number; name: string } | null
-  current: ItemCurrent | null
-  lastSeenDay: number | null
-  regions: RegionCell[]
-  /** the selected realm-faction, when one is set */
-  realm: RealmPrice | null
-  /** every configured realm-faction of the region with a scan in the last 90 days */
-  realms: RealmPrice[]
-  /** every configured auction house, empty while the region has no snapshot */
+  /** this house: TSM's latest scan in the last 90 days */
+  tsm: HouseTsm | null
+  /** this house: Blizzard's live listing; null when it never listed the item */
+  live: HouseLive | null
+  /** UTC day of this house's newest TSM scan of any item */
+  houseLastDay: number | null
+  /** region-wide, never per house */
+  regionSales: RegionSales | null
+  /** every auction house of the region */
   houses: HousePrice[]
+  /** this house in every region */
+  regions: RegionCell[]
 }
 
+/** This house, TSM: the last scan of one UTC day. */
 export interface HistoryPoint {
   day: number
   mv: number
-  hist: number
-  asp: number
-  spd: number
+  hist: number | null
+}
+
+/** This house, Blizzard: the first snapshot of one UTC day. */
+export interface LivePoint {
+  day: number
+  minBuyout: number | null
+  quantity: number
 }
 
 export interface ItemHistory {
   points: HistoryPoint[]
+  live: LivePoint[]
+  /** region-wide sales, every house of the region together */
+  sales: { day: number; spd: number; saleRate: number }[]
+  /** the same house in the other regions */
   others: { region: Region; points: { day: number; mv: number }[] }[]
-  realm: null | {
-    daily: { day: number; mv: number; minBuyout: number }[]
-    scans: { t: number; mv: number }[]
-  }
-  firstDay: number | null
 }
 
 export interface HeatCell {

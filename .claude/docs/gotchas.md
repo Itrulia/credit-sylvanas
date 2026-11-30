@@ -128,15 +128,23 @@ After a dependency change, `pnpm dev` can serve pre-bundled chunks from
 to client rendering. Stop dev, run `rm -rf node_modules/.vite`, start again.
 Nothing guards this.
 
-### Item-scoped snapshot reads pin `INDEXED BY region_snapshots_item`
+### Item-scoped snapshot reads pin `INDEXED BY`
 
-The own-history (`queries/history.ts`), current (`queries/item.ts`) and
-daily-change (`queries/heatmap.ts`) reads name the item index. D1 has no
-`sqlite_stat1`, so the planner picked the `(region, day, item_id)` primary key
-and read all of a region's 90 days (about 700k EU rows, 326 ms locally) to
-return 90 rows, on every item view and hover preload (2026-11-22).
+The region sales reads (`SALES_HISTORY_SQL` in `queries/history.ts`,
+`REGION_SALES_SQL` in `queries/item.ts`) and the daily change read
+(`queries/heatmap.ts`) name `region_snapshots_item`. The per-house reads
+(`TSM_SQL`, `HOUSE_HISTORY_SQL`, `OTHER_REGIONS_SQL`) name
+`realm_snapshots_item` (migration 0004). D1 has no `sqlite_stat1`, so the
+planner picked the `(region, day, item_id)` primary key and read all of a
+region's 90 days (about 700k EU rows, 326 ms locally) to return 90 rows, on
+every item view and hover preload (2026-11-22). `realm_snapshots`' key leads
+with the house, so an item's read across houses has the same problem. The
+per-house reads also list every region, ruleset and faction with `IN` (never
+`<>` or no filter): only then is the day clamp part of the seek, otherwise
+each view reads every row of the item since the first scan, and that grows
+forever.
 
-Load-bearing: the `INDEXED BY` clauses. Pinned by
+Load-bearing: the `INDEXED BY` clauses, the `IN` lists and migration 0004. Pinned by
 `src/server/queries/plan.test.ts`.
 
 ### Prerendered pages are `about.html`, never `about/index.html`

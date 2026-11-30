@@ -3,6 +3,7 @@ import {
   Faction,
   HeatmapN,
   HotBy,
+  HouseRuleset,
   ItemSort,
   MAX_PAGE,
   MoverBy,
@@ -62,8 +63,9 @@ export type ListInput = z.infer<typeof ListInput>
 
 export const ItemInput = z.object({
   region: Region,
+  ruleset: HouseRuleset,
+  faction: Faction,
   itemId: z.number().int().positive().max(1_000_000),
-  ...realmContext,
 })
 export type ItemInput = z.infer<typeof ItemInput>
 
