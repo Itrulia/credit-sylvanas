@@ -117,10 +117,11 @@ describe('getItem auction houses', () => {
     expect(r.houses[0]).toEqual({
       houseId: 110,
       faction: 'alliance',
-      set: 1,
+      realm: 'pvp',
       minBuyout: 250,
       quantity: 7,
       snapshotAt: 2000,
+      mv: null,
     })
     expect(r.houses[1]).toMatchObject({
       houseId: 111,
@@ -131,11 +132,29 @@ describe('getItem auction houses', () => {
     expect(r.houses[4]).toMatchObject({
       houseId: 113,
       faction: 'horde',
-      set: 1,
+      realm: 'pvp',
       minBuyout: null,
       quantity: 0,
       snapshotAt: 1500,
     })
+  })
+
+  it("adds TSM's market value for the house's ruleset and faction", async () => {
+    await seedDay('us', D, [{ id: 1 }])
+    await snapshot('us', 110, 1000)
+    await seedRealmScan('us', 'pvp', 'alliance', NOW / 1000 - 3600, [
+      { id: 1, mv: 420, minBuyout: 400 },
+    ])
+    await seedRealmScan('us', 'pvp', 'horde', NOW / 1000 - 3600, [
+      { id: 1, mv: 999 },
+    ])
+    const realms = [
+      { region: 'us', slug: 'pvp', name: 'PvP', ruleset: 'pvp' },
+    ] as const
+    const r = await getItem(db, { region: 'us', itemId: 1 }, NOW, realms)
+    expect(r.houses.find((h) => h.houseId === 110)?.mv).toBe(420)
+    expect(r.houses.find((h) => h.houseId === 113)?.mv).toBe(999)
+    expect(r.houses.find((h) => h.houseId === 111)?.mv).toBeNull()
   })
 
   it('returns no houses while the region has no auction snapshot', async () => {

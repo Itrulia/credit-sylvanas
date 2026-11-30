@@ -63,7 +63,9 @@ as a type error means the tree is stale. Run `pnpm build` instead of editing.
 ### A 404 from the TSM bucket is normal
 
 The bucket has no index, so an unknown file answers 404. Record it as a
-`failed` import, keep the last good data, and never probe for realm names.
+`failed` import and keep the last good data. Probe for a new file name with
+`HEAD` requests only, a handful at a time: TSM blocks clients that download
+far more often than once per update.
 
 ### Server-only code reaches the client bundle unless the boundary is literal
 

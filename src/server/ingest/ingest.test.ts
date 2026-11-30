@@ -456,10 +456,14 @@ describe('runIngest', () => {
     ).toBe(100)
   })
 
-  it('makes no fetch for realm jobs while realms.ts is empty', async () => {
+  it('makes no fetch for realm jobs with an empty realm list', async () => {
     const fetchFn = stubFetch({})
     expect(
-      await runIngest(db, archive, fetchFn, { kind: 'realm', now: NOW }),
+      await runIngest(db, archive, fetchFn, {
+        kind: 'realm',
+        now: NOW,
+        realms: [],
+      }),
     ).toEqual([])
     expect(fetchFn).not.toHaveBeenCalled()
   })
@@ -529,17 +533,21 @@ describe('runScheduled', () => {
     expect(fetchFn).toHaveBeenCalledTimes(2)
   })
 
-  it('makes no request for REALM_CRON with no realms', async () => {
+  it('fetches both factions of every ruleset realm for REALM_CRON', async () => {
     const fetchFn = stubFetch({})
     await runScheduled(
       createScheduledController({ cron: REALM_CRON, scheduledTime: NOW }),
       env,
       fetchFn,
     )
-    expect(fetchFn).not.toHaveBeenCalled()
-    expect(
-      await count(`SELECT count(*) AS n FROM imports WHERE kind = 'realm'`),
-    ).toBe(0)
+    const urls = fetchFn.mock.calls.map((c) => c[0])
+    expect(urls).toHaveLength(16)
+    expect(urls).toContain(
+      'https://public-data.tradeskillmaster.com/forever/eu/realm/pvp-alliance/items.csv',
+    )
+    expect(urls).toContain(
+      'https://public-data.tradeskillmaster.com/forever/us/realm/roleplay-pvp-horde/items.csv',
+    )
   })
 
   it('throws on an unknown cron', async () => {

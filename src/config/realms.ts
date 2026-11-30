@@ -9,9 +9,20 @@ export interface RealmConfig {
   ruleset: Ruleset
 }
 
-// Forever realm names are not published anywhere. Add entries by hand only;
-// never guess or probe the TSM bucket. Each entry ingests both factions.
-export const REALMS: readonly RealmConfig[] = []
+// Forever has one auction house per ruleset and faction, and TSM names its
+// realm files after the ruleset (forever/{region}/realm/pvp-alliance/...).
+// Matched against the Blizzard auction houses on 2026-11-30, see
+// auction-houses.ts. Each entry ingests both factions.
+const FOREVER: readonly Omit<RealmConfig, 'region'>[] = [
+  { slug: 'pvp', name: 'PvP', ruleset: 'pvp' },
+  { slug: 'normal', name: 'Normal', ruleset: 'normal' },
+  { slug: 'roleplay', name: 'Roleplay', ruleset: 'rp' },
+  { slug: 'roleplay-pvp', name: 'Roleplay PvP', ruleset: 'rp-pvp' },
+]
+
+export const REALMS: readonly RealmConfig[] = (['eu', 'us'] as const).flatMap(
+  (region) => FOREVER.map((r) => ({ region, ...r })),
+)
 
 export const realmsFor = (
   region: RegionCode,

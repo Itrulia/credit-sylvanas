@@ -17,7 +17,8 @@ TradeSkillMaster (TSM) public data. Spiritual successor to jpworgen / NexusHub, 
 Live listings per auction house come from Blizzard's World of Warcraft API (namespace `dynamic-forever-{region}`,
 `/data/wow/ruleset/1/auctions/{house}` and `/commodities`), polled every 5 minutes with `If-Modified-Since` through a
 Cloudflare Queue, one house per invocation. TSM stays the source for market value, sales and history. Houses are
-labelled by set (1 to 5; set 3 empty, Blackwater skipped) because the API names no realms. Storage: latest summary per
+labelled by ruleset: each of the five sets serves one ruleset (PvP 110/113, Normal 111/114, Roleplay 119/120, Roleplay PvP
+123/124; set 3 empty; Blackwater skipped), matched against TSM's ruleset files on 2026-11-30. Storage: latest summary per
 house and item (rewritten only on change) plus the first snapshot of each UTC day. Details in
 `.claude/docs/external-services.md`.
 
@@ -33,8 +34,9 @@ house and item (rewritten only on change) plus the first snapshot of each UTC da
     `itemId,name,marketValue,minBuyout,recent,historical,updatedAt` (faction = `alliance` | `horde`).
   - No pets / commodities files for forever.
 - All prices in **copper** (1g = 100s = 10,000c). `updatedAt` is identical per file = upstream scan time.
-- **Forever realm names are unknown** (no index exists; probing known Classic names found nothing).
-  So realm-level features are driven by ONE typed list `src/config/realms.ts` that ships **empty**.
+- **Forever "realms" are its rulesets** (found 2026-11-30): TSM's realm files are `pvp`, `normal`, `roleplay` and
+  `roleplay-pvp`, each `-alliance`/`-horde`, one auction house each. Realm-level features are driven by ONE typed list
+  `src/config/realms.ts` holding those four per region, ingested once a day.
   Each entry: `{ region, slug, name, ruleset: 'normal' | 'pvp' | 'rp' | 'rp-pvp' }`; factions alliance+horde.
   When the list is empty, realm/faction/ruleset UI shows a clear, honest empty state; region views work fully.
 - Fixtures (tiny samples, for tests only): `src/server/__fixtures__/*.csv`.

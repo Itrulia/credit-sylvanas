@@ -173,14 +173,17 @@ function ItemDetail() {
 
       <StatsGrid input={input} realmName={realmName} />
 
-      <HousePrices houses={data.houses} />
+      <HousePrices region={region} houses={data.houses} />
 
-      <RealmPrices
-        region={region}
-        realms={data.realms}
-        realm={deps.realm}
-        faction={deps.faction}
-      />
+      {/* the houses table shows the same realms with TSM's value */}
+      {data.houses.length === 0 && (
+        <RealmPrices
+          region={region}
+          realms={data.realms}
+          realm={deps.realm}
+          faction={deps.faction}
+        />
+      )}
 
       <Freshness
         className="mt-8"

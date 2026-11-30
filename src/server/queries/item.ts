@@ -157,11 +157,15 @@ export async function getItem(
         return {
           houseId: h.id,
           faction: h.faction,
-          set: h.set,
+          realm: h.realm,
           minBuyout:
             l && quantity > 0 && l.min_buyout > 0 ? l.min_buyout : null,
           quantity,
           snapshotAt: snapshotAt.get(h.id) ?? null,
+          mv:
+            allRealms.find(
+              (r) => r.realm === h.realm && r.faction === h.faction,
+            )?.mv ?? null,
         }
       })
     : []

@@ -143,7 +143,7 @@ afterEach(() => {
 })
 
 describe('site commands', () => {
-  it('lists Navigate and Region groups, without Realm while realms.ts is empty', async () => {
+  it('lists Navigate, Region and Realm groups', async () => {
     setup('/us')
     await openPalette()
     const groups = screen
@@ -153,8 +153,8 @@ describe('site commands', () => {
           document.getElementById(g.getAttribute('aria-labelledby')!)
             ?.textContent,
       )
-    expect(groups).toEqual(['Navigate', 'Region'])
-    expect(screen.queryByRole('option', { name: /^realms$/i })).toBeNull()
+    expect(groups).toEqual(['Navigate', 'Region', 'Realm'])
+    expect(screen.getByRole('option', { name: /^realms$/i })).toBeTruthy()
     expect(screen.getByRole('option', { name: 'About' })).toBeTruthy()
   })
 
@@ -316,7 +316,7 @@ describe('saved items', () => {
     )
     const router = setup('/us')
     await openPalette()
-    expect(groupLabels()).toEqual(['Recent', 'Navigate', 'Region'])
+    expect(groupLabels()).toEqual(['Recent', 'Navigate', 'Region', 'Realm'])
     expect(screen.getByRole('option', { name: /Item #2/ })).toBeTruthy()
     expect(selected()).toMatch(/Arcanite Bar/)
     // an item link, so Wowhead puts the item's icon in front of the name
@@ -381,7 +381,13 @@ describe('favourites', () => {
           document.getElementById(g.getAttribute('aria-labelledby')!)
             ?.textContent,
       )
-    expect(labels).toEqual(['Recent', 'Favourites', 'Navigate', 'Region'])
+    expect(labels).toEqual([
+      'Recent',
+      'Favourites',
+      'Navigate',
+      'Region',
+      'Realm',
+    ])
   })
 
   it('matches favourites when typing and opens the stored region', async () => {

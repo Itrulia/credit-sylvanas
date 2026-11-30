@@ -1,6 +1,8 @@
+import { findRealm, realmsFor } from '#/config/realms'
 import { DateTime } from '#/components/freshness'
 import { Money } from '#/components/money'
 import { formatInt } from '#/lib/format'
+import type { Region } from '#/lib/search'
 import { m } from '#/paraglide/messages.js'
 import type { HousePrice } from '#/server/types'
 
@@ -10,13 +12,22 @@ const FACTION = {
 }
 
 /** Live listings per Blizzard auction house; absent before the first snapshot. */
-export function HousePrices({ houses }: { houses: HousePrice[] }) {
+export function HousePrices({
+  region,
+  houses,
+}: {
+  region: Region
+  houses: HousePrice[]
+}) {
   if (houses.length === 0) {
     return null
   }
-  // by set, Alliance before Horde within a set
+  // in realms.ts order, Alliance before Horde within a ruleset
+  const order = realmsFor(region).map((r) => r.slug)
   const rows = [...houses].sort(
-    (a, b) => a.set - b.set || a.faction.localeCompare(b.faction),
+    (a, b) =>
+      order.indexOf(a.realm) - order.indexOf(b.realm) ||
+      a.faction.localeCompare(b.faction),
   )
   return (
     <section aria-labelledby="houses-heading" className="mt-8">
@@ -35,6 +46,9 @@ export function HousePrices({ houses }: { houses: HousePrice[] }) {
                 {m.shell_factionLabel()}
               </th>
               <th scope="col" className="py-1 text-right">
+                {m.shell_glossaryMarketValueLabel()}
+              </th>
+              <th scope="col" className="py-1 text-right">
                 {m.shell_glossaryMinBuyoutLabel()}
               </th>
               <th scope="col" className="py-1 text-right">
@@ -49,9 +63,12 @@ export function HousePrices({ houses }: { houses: HousePrice[] }) {
             {rows.map((h) => (
               <tr key={h.houseId} className="border-b">
                 <th scope="row" className="py-2 text-left font-normal">
-                  {m.item_houseSet({ set: h.set })}
+                  {findRealm(region, h.realm)?.name ?? h.realm}
                 </th>
                 <td className="py-2">{FACTION[h.faction]()}</td>
+                <td className="py-2 text-right">
+                  <Money copper={h.mv} />
+                </td>
                 <td className="py-2 text-right">
                   {h.minBuyout === null ? (
                     <span className="text-muted-foreground">

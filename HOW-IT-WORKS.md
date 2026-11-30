@@ -35,6 +35,9 @@ house. Blizzard is credited where these listings appear.
 - **TSM region files:** checked every hour at minute 50. TSM publishes EU
   and NA at different times of day, so a new file is picked up within an
   hour. When nothing changed, nothing is downloaded.
+- **TSM ruleset files:** fetched once a day. TSM refreshes them every few
+  hours, but storing every refresh would outgrow the database plan, and the
+  live lowest prices come from Blizzard anyway.
 - **Auction houses:** checked every 5 minutes. Blizzard refreshes each house
   about once an hour, so a new snapshot shows up on the site within a few
   minutes of Blizzard publishing it.
@@ -43,19 +46,23 @@ house. Blizzard is credited where these listings appear.
 
 ## Auction houses and realms
 
-Blizzard's API doesn't name realms. It lists 15 auction houses per region in
-five sets, each with an Alliance, a Horde and a neutral Blackwater house.
-Each set probably serves one group of connected realms. The site shows the
-Alliance and Horde houses as "Set 1" to "Set 5":
+Forever has one auction house per ruleset and faction: PvP, Normal,
+Roleplay and Roleplay PvP, each with an Alliance and a Horde house, in EU
+and NA. These rulesets are what the site calls realms.
 
-- Sets 1 and 2 are large, sets 4 and 5 are much smaller.
-- Set 3 was empty when we started (November 2026), possibly a ruleset that
-  hasn't opened yet. It is switched on once it has listings.
+Neither source says so directly. Blizzard's API lists 15 numbered houses per
+region in five sets (Alliance, Horde and a neutral Blackwater house) without
+names, and TSM publishes one file per ruleset and faction. We matched each
+set to its ruleset by comparing their lowest prices (November 2026).
+
+- PvP and Normal are the big markets, Roleplay and Roleplay PvP much
+  smaller.
+- The fifth set was empty when we started, possibly a ruleset that hasn't
+  opened yet. It gets added once it has listings.
 - Blackwater houses are left out.
 
-Realm names are unknown, so the realm pages stay empty. Once someone
-confirms in game which realms belong to a set, that set gets real names,
-and TSM's per-realm price files for those realms can be added too.
+The item page shows each house with TSM's market value next to Blizzard's
+live lowest price and quantity.
 
 ## What is kept
 

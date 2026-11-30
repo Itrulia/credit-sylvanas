@@ -51,9 +51,9 @@ describe('region page heads', () => {
     expect(text).not.toMatch(/\bUS\b/)
   })
 
-  it('realms page is noindex while src/config/realms.ts is empty', () => {
+  it('realms page is indexable now that src/config/realms.ts has realms', () => {
     const meta = run(Realms, 'eu').meta ?? []
-    expect(meta).toContainEqual({ name: 'robots', content: 'noindex' })
+    expect(meta).not.toContainEqual({ name: 'robots', content: 'noindex' })
   })
 })
 

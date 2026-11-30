@@ -142,13 +142,15 @@ export interface RealmPrice {
 export interface HousePrice {
   houseId: number
   faction: Faction
-  /** set number 1 to 5 (the API gives no realm names) */
-  set: number
+  /** slug of the ruleset realm the house serves, see src/config/realms.ts */
+  realm: string
   /** lowest buyout per unit; null when nothing is listed with a buyout */
   minBuyout: number | null
   quantity: number
   /** the house's latest snapshot, unix s; null before its first one */
   snapshotAt: number | null
+  /** TSM market value for the same ruleset and faction, null without a scan */
+  mv: number | null
 }
 
 export interface ItemResult {

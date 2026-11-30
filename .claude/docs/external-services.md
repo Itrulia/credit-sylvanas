@@ -16,9 +16,12 @@ are `us`, `eu`, `kr` and `tw`. Forever has no pets or commodities files.
 - `updatedAt` is the same on every row of a file and equals the upstream scan
   time. Use it as the change key, but don't assume it is a plausible date: the
   realm fixture carries `1970-03-03T08:58:00Z`.
-- Forever realm names are unknown. Realm ingest and UI run only off
-  `src/config/realms.ts`, which ships empty. An empty list renders an honest
-  empty state, never guessed realms. Don't probe the bucket for names.
+- Forever has one auction house per ruleset and faction, and TSM names its
+  realm files after the ruleset: `pvp`, `normal`, `roleplay` and
+  `roleplay-pvp`, each with `-alliance` and `-horde`, in EU and NA (found on
+  2026-11-30 with HEAD requests). They are the entries of
+  `src/config/realms.ts`. Ingest them once a day (`REALM_CRON`): the files
+  refresh about every 3 hours, but every scan stores all rows.
 
 ### Terms (must follow)
 
@@ -50,10 +53,12 @@ API has listings only). Client credentials in the `BLIZZARD_CLIENT_ID` and
   `/auctions/{house}/commodities` (`unit_price`). All four rulesets (1 PvP,
   2 Normal, 3 Roleplay, 15 Roleplay PvP) list the same 15 houses with the
   same data, so only ruleset 1 is polled. Realm and connected-realm indexes
-  answer 404: Forever realm names are still unknown.
-- The houses form five sets of Alliance, Horde and Blackwater (ids in
-  `src/config/auction-houses.ts`, the same in EU and NA). Blackwater is not
-  ingested; set 3 had no listings on 2026-11-30 and stays inactive.
+  answer 404.
+- The houses form five sets of Alliance, Horde and Blackwater, one set per
+  ruleset (ids in `src/config/auction-houses.ts`, the same in EU and NA).
+  Each set was matched to its TSM ruleset file by comparing lowest buyouts:
+  PvP 110/113, Normal 111/114, Roleplay 119/120, Roleplay PvP 123/124. Set 3
+  (112/115) had no listings on 2026-11-30 and is left out, as is Blackwater.
 - Big houses are about 24 MB of JSON (234k listings) plus 13 MB of
   commodities. Snapshots change about hourly; `If-Modified-Since` with the
   stored `Last-Modified` answers 304. An empty house answers without an

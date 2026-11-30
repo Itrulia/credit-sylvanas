@@ -64,8 +64,9 @@ included, 30 s CPU per invocation.
 Ingest is the Worker's `scheduled` handler. A custom server entry exports
 `{ fetch, scheduled, queue }`, and Cron Triggers in `wrangler.jsonc` call it every hour
 (minute 50) for region files, since TSM publishes EU and NA at different
-times and an unchanged file is a 304, and every 3 hours for realm files (only while
-`src/config/realms.ts` has entries). Cron strings live in `wrangler.jsonc`
+times and an unchanged file is a 304, and once a day (06:20 UTC) for the
+ruleset realm files in `src/config/realms.ts`, which would cost about 29M row
+writes a month at TSM's 3-hour refresh. Cron strings live in `wrangler.jsonc`
 and [DESIGN.md](../../docs/DESIGN.md) §3.
 
 Auction house listings come from the Blizzard API

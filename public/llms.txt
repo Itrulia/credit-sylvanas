@@ -18,6 +18,8 @@ Last reviewed 2026-11-22.
 - [NA items](https://credit-sylvanas.app/us/items): Search and sort every NA item by market value, sale rate and daily sales.
 - [EU heatmaps](https://credit-sylvanas.app/eu/heatmap): How EU prices compare with the other regions, and daily price changes for traded items.
 - [NA heatmaps](https://credit-sylvanas.app/us/heatmap): How NA prices compare with the other regions, and daily price changes for traded items.
+- [EU realms](https://credit-sylvanas.app/eu/realms): The four EU rulesets (PvP, Normal, Roleplay, Roleplay PvP). Forever has one auction house per ruleset and faction.
+- [NA realms](https://credit-sylvanas.app/us/realms): The four NA rulesets, with one auction house per ruleset and faction.
 
 ## About
 

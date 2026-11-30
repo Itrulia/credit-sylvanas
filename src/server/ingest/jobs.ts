@@ -15,7 +15,11 @@ import type { PurgeConfig } from './purge.ts'
 // was out by 08:04 UTC on 2026-11-23, NA by 08:50 UTC on 2026-11-22). An
 // unchanged file answers 304, so a check downloads and stores nothing.
 export const REGION_CRON = '50 * * * *'
-export const REALM_CRON = '15 */3 * * *'
+// TSM rescans each ruleset realm every few hours, but its market value and
+// historical price are smoothed and the live lowest price comes from the
+// Blizzard API, so once a day keeps 16 files (about 120k rows) at ~3.6M D1
+// row writes a month instead of ~29M.
+export const REALM_CRON = '20 6 * * *'
 // Blizzard regenerates each auction house about hourly; a check is a cheap
 // 304, so polling every 5 minutes picks a new snapshot up within minutes.
 export const AH_CRON = '*/5 * * * *'

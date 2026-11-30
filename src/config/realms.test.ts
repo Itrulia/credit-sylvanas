@@ -8,9 +8,16 @@ const sample: RealmConfig[] = [
 ]
 
 describe('realms', () => {
-  it('ships empty', () => {
-    expect(REALMS).toEqual([])
-    expect(realmsFor('us')).toEqual([])
+  it('lists the four Forever rulesets in each region, as TSM names them', () => {
+    for (const region of ['eu', 'us'] as const) {
+      expect(realmsFor(region).map((r) => [r.slug, r.ruleset])).toEqual([
+        ['pvp', 'pvp'],
+        ['normal', 'normal'],
+        ['roleplay', 'rp'],
+        ['roleplay-pvp', 'rp-pvp'],
+      ])
+    }
+    expect(REALMS).toHaveLength(8)
   })
 
   it('filters by region and finds by slug', () => {
