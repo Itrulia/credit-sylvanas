@@ -38,6 +38,8 @@ export interface ItemSummary {
 const OAUTH_URL = 'https://oauth.battle.net/token'
 // same rule as the TSM CSVs: a few odd rows are noise, more means the format changed
 const MAX_BAD_SHARE = 0.01
+/** lowest unit buyout an item needs to be stored, in copper (1s) */
+export const MIN_TRACKED = 100
 
 export const houseJobs = (): HouseJob[] =>
   REGIONS.flatMap((region) =>
@@ -152,8 +154,13 @@ const UPSERT_ITEMS = `INSERT INTO ah_items (region, item_id, house_id, min_buyou
   ON CONFLICT (region, item_id, house_id) DO UPDATE SET
     min_buyout = excluded.min_buyout, quantity = excluded.quantity,
     listings = excluded.listings, changed_at = excluded.changed_at
-  -- an unchanged row is not rewritten, so it costs no D1 row write
-  WHERE ah_items.min_buyout <> excluded.min_buyout OR ah_items.quantity <> excluded.quantity`
+  -- 89% of a big house's items change their quantity every hour (2026-11-30),
+  -- which would pass the 50M included D1 row writes a month. So a row is only
+  -- rewritten when its price changes, or its quantity moves by a quarter or
+  -- reaches or leaves zero; a skipped update costs no row write.
+  WHERE ah_items.min_buyout <> excluded.min_buyout
+    OR (ah_items.quantity = 0) <> (excluded.quantity = 0)
+    OR abs(excluded.quantity - ah_items.quantity) * 4 >= ah_items.quantity`
 
 // an item that left the house keeps its last price with quantity 0
 const ZERO_GONE = `UPDATE ah_items SET quantity = 0, listings = 0, changed_at = ?3
@@ -268,7 +275,9 @@ export async function ingestHouse(
     (lastModified ? Date.parse(lastModified) : now) / 1000,
   )
   const day = Math.floor(snapshotAt / 86_400)
-  const entries = [...summary.items]
+  // items under 1s (cloth, cheap reagents) are not worth their D1 writes;
+  // one under 1s, or listed with bids only, counts as gone from the house
+  const entries = [...summary.items].filter(([, s]) => s.min >= MIN_TRACKED)
   const statements: D1PreparedStatement[] = []
   for (let i = 0; i < entries.length; i += CHUNK) {
     const chunk = entries.slice(i, i + CHUNK)

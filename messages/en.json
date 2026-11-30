@@ -334,7 +334,7 @@
   "item_houseSet": "Set {set}",
   "item_housesQuantityColumn": "Quantity",
   "item_housesUpdatedColumn": "Snapshot",
-  "item_housesNote": "Live listings from the Blizzard API, refreshed about once an hour. The API doesn't name realms, so houses are numbered by set.",
+  "item_housesNote": "Live listings from the Blizzard API, refreshed about once an hour. The API doesn't name realms, so houses are numbered by set. Items whose cheapest listing is under 1s aren't tracked.",
   "item_regionAverageNote": "Region prices average every {region} realm. Prices on your realm may differ.",
   "item_regionColumn": "Region",
   "item_regionSeries": "{region} region",

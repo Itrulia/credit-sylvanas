@@ -137,7 +137,7 @@ describe('ingestHouse', () => {
     house = {
       lastModified: LM1,
       items: [item(1, 200), item(1, 120), item(2, 500)],
-      commodities: [commodity(3, 7, 40)],
+      commodities: [commodity(3, 700, 40)],
     }
   })
 
@@ -175,7 +175,7 @@ describe('ingestHouse', () => {
       },
       {
         item_id: 3,
-        min_buyout: 7,
+        min_buyout: 700,
         quantity: 40,
         listings: 1,
         changed_at: unix(LM1),
@@ -185,7 +185,7 @@ describe('ingestHouse', () => {
     expect(await daily()).toEqual([
       { item_id: 1, day, min_buyout: 120, quantity: 2 },
       { item_id: 2, day, min_buyout: 500, quantity: 1 },
-      { item_id: 3, day, min_buyout: 7, quantity: 40 },
+      { item_id: 3, day, min_buyout: 700, quantity: 40 },
     ])
     expect(await snapshots()).toEqual([
       {
@@ -218,7 +218,7 @@ describe('ingestHouse', () => {
     house = {
       lastModified: LM2,
       items: [item(1, 120), item(1, 200)], // item 1 unchanged, item 2 sold out
-      commodities: [commodity(3, 6, 40)], // cheaper
+      commodities: [commodity(3, 600, 40)], // cheaper
     }
     await ingestHouse(benv, job, NOW + 3_600_000, fetchFn)
     expect(await rows()).toEqual([
@@ -238,24 +238,60 @@ describe('ingestHouse', () => {
       },
       {
         item_id: 3,
-        min_buyout: 6,
+        min_buyout: 600,
         quantity: 40,
         listings: 1,
         changed_at: unix(LM2),
       },
     ])
     // same UTC day: the first snapshot of the day stays
-    expect((await daily()).map((d) => d.min_buyout)).toEqual([120, 500, 7])
+    expect((await daily()).map((d) => d.min_buyout)).toEqual([120, 500, 700])
+  })
+
+  it('keeps a row when only the quantity moves by less than a quarter', async () => {
+    await ingestHouse(benv, job, NOW, fetchFn) // item 3: 40 at 7s
+    const at = (q: number, lm: string) => {
+      house = {
+        ...house,
+        lastModified: lm,
+        commodities: [commodity(3, 700, q)],
+      }
+      return ingestHouse(benv, job, NOW + 3_600_000, fetchFn)
+    }
+    const item3 = async () => (await rows()).find((r) => r.item_id === 3)
+    await at(49, LM2) // +22.5%: not rewritten, saves a D1 row write
+    expect(await item3()).toMatchObject({ quantity: 40, changed_at: unix(LM1) })
+    await at(50, LM3) // +25%
+    expect(await item3()).toMatchObject({ quantity: 50, changed_at: unix(LM3) })
+  })
+
+  it('stores nothing for items whose cheapest buyout is under 1s', async () => {
+    house = {
+      ...house,
+      items: [
+        item(1, 99),
+        item(2, 100),
+        item(4, undefined, 3),
+        item(5, 50),
+        item(5, 5_000),
+      ],
+      commodities: [],
+    }
+    const result = await ingestHouse(benv, job, NOW, fetchFn)
+    // item 2 at exactly 1s stays; bids only and a 50c listing do not
+    expect((await rows()).map((r) => r.item_id)).toEqual([2])
+    expect((await daily()).map((r) => r.item_id)).toEqual([2])
+    expect(result).toMatchObject({ status: 'imported', items: 1, listings: 5 })
   })
 
   it('adds a daily row with the first snapshot of the next day', async () => {
     await ingestHouse(benv, job, NOW, fetchFn)
-    house = { ...house, lastModified: LM3, commodities: [commodity(3, 9, 5)] }
+    house = { ...house, lastModified: LM3, commodities: [commodity(3, 900, 5)] }
     await ingestHouse(benv, job, NOW + 4 * 3_600_000, fetchFn)
     const item3 = (await daily()).filter((d) => d.item_id === 3)
     expect(item3.map((d) => [d.min_buyout, d.quantity])).toEqual([
-      [7, 40],
-      [9, 5],
+      [700, 40],
+      [900, 5],
     ])
   })
 

@@ -74,8 +74,10 @@ message per active house on the `credit-sylvanas-ah` Cloudflare Queue
 (`AH_QUEUE`, `max_batch_size: 1`), and the Worker's `queue` handler ingests
 one house per invocation (`src/server/ingest/blizzard.ts`): conditional GET,
 summary per item (lowest unit buyout, quantity, listings), then one D1 batch.
-`ah_items` holds the latest summary and is only rewritten when the lowest
-buyout or quantity changes; `ah_daily` keeps the first snapshot of each UTC
+Items whose cheapest buyout is under 1s are not stored. `ah_items` holds the
+latest summary and is only rewritten when the lowest buyout changes or the
+quantity moves by 25% or reaches or leaves zero (89% of a big house's items
+change quantity every hour, which would pass the 50M included row writes); `ah_daily` keeps the first snapshot of each UTC
 day; `ah_snapshots` logs every snapshot fetched (a 304 writes nothing). The
 cron queues nothing while the Blizzard secrets are unset.
 
