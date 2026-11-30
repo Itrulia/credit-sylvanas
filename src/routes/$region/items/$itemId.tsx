@@ -16,6 +16,7 @@ import { Badge } from '#/components/ui/badge'
 import { InfoPopover } from '#/components/info-popover'
 import { ItemNotFound } from '#/components/item/item-not-found'
 import { PriceBlock, isVolatile } from '#/components/item/price-block'
+import { HousePrices } from '#/components/item/house-prices'
 import { RealmPrices } from '#/components/item/realm-prices'
 import { RegionStrip } from '#/components/item/region-strip'
 import { StatsGrid } from '#/components/item/stats-grid'
@@ -171,6 +172,8 @@ function ItemDetail() {
       </div>
 
       <StatsGrid input={input} realmName={realmName} />
+
+      <HousePrices houses={data.houses} />
 
       <RealmPrices
         region={region}

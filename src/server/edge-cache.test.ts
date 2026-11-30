@@ -203,7 +203,7 @@ const insertImport = (status: string) =>
 
 describe('dataVersion', () => {
   it('is the latest imported id and ignores skipped and failed rows', async () => {
-    expect(await dataVersion(env.DB, 0)).toBe('0')
+    expect(await dataVersion(env.DB, 0)).toBe('0.0')
     await insertImport('imported')
     await insertImport('imported')
     await insertImport('skipped')
@@ -211,7 +211,22 @@ describe('dataVersion', () => {
     const { id } = (await env.DB.prepare(
       `SELECT max(id) AS id FROM imports WHERE status = 'imported'`,
     ).first<{ id: number }>())!
-    expect(await dataVersion(env.DB, 100_000)).toBe(String(id))
+    expect(await dataVersion(env.DB, 100_000)).toBe(`${id}.0`)
+  })
+
+  it('moves with every imported auction house snapshot', async () => {
+    const snapshot = (status: string) =>
+      env.DB.prepare(
+        `INSERT INTO ah_snapshots (region, house_id, fetched_at, status) VALUES ('eu', 110, 0, ?1)`,
+      )
+        .bind(status)
+        .run()
+    await snapshot('imported')
+    const first = await dataVersion(env.DB, 0)
+    await snapshot('failed')
+    expect(await dataVersion(env.DB, 61_000)).toBe(first)
+    await snapshot('imported')
+    expect(await dataVersion(env.DB, 122_000)).not.toBe(first)
   })
 
   it('reads D1 at most once a minute per isolate', async () => {

@@ -199,6 +199,17 @@ current deploy's files.
 Load-bearing: the deploy id in `pageVersion` and the `version_metadata`
 binding in `wrangler.jsonc`. Pinned by `src/server/edge-cache.test.ts`.
 
+### One auction house per queue invocation
+
+`wrangler.jsonc` consumes `credit-sylvanas-ah` with `max_batch_size: 1`, and
+`summarise()` in `src/server/ingest/blizzard.ts` reads listings by hand
+instead of through zod. A big house is 24 MB of JSON and took about 47 MB of
+heap to parse in Node (2026-11-30); a Worker invocation gets 128 MB, so two
+houses in one invocation, or a zod-parsed copy of one, can run out of memory.
+
+Load-bearing: `max_batch_size: 1` and the hand-written checks. Pinned by
+`scripts/wrangler-config.test.ts`; nothing guards the memory itself.
+
 ## Adding an entry
 
 ```markdown

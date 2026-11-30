@@ -74,3 +74,74 @@ describe('getItem', () => {
     })
   })
 })
+
+describe('getItem auction houses', () => {
+  const snapshot = (
+    region: string,
+    house: number,
+    at: number,
+    status = 'imported',
+  ) =>
+    db
+      .prepare(
+        `INSERT INTO ah_snapshots (region, house_id, snapshot_at, fetched_at, status) VALUES (?1, ?2, ?3, ?3, ?4)`,
+      )
+      .bind(region, house, at, status)
+      .run()
+  const listing = (
+    region: string,
+    item: number,
+    house: number,
+    min: number,
+    qty: number,
+  ) =>
+    db
+      .prepare(
+        `INSERT INTO ah_items (region, item_id, house_id, min_buyout, quantity, listings, changed_at) VALUES (?1, ?2, ?3, ?4, ?5, 1, 0)`,
+      )
+      .bind(region, item, house, min, qty)
+      .run()
+
+  it('lists every configured house, listed or not, Alliance first', async () => {
+    await seedDay('us', D, [{ id: 1 }])
+    await snapshot('us', 110, 1000)
+    await snapshot('us', 110, 2000)
+    await snapshot('us', 110, 3000, 'failed')
+    await snapshot('us', 113, 1500)
+    await listing('us', 1, 110, 250, 7)
+    await listing('us', 1, 113, 300, 0) // sold out
+    await listing('eu', 1, 111, 1, 1) // other region
+    await listing('us', 1, 116, 1, 1) // Blackwater, not configured
+    const r = await getItem(db, { region: 'us', itemId: 1 }, NOW)
+    expect(r.houses).toHaveLength(8)
+    expect(r.houses[0]).toEqual({
+      houseId: 110,
+      faction: 'alliance',
+      set: 1,
+      minBuyout: 250,
+      quantity: 7,
+      snapshotAt: 2000,
+    })
+    expect(r.houses[1]).toMatchObject({
+      houseId: 111,
+      minBuyout: null,
+      quantity: 0,
+      snapshotAt: null,
+    })
+    expect(r.houses[4]).toMatchObject({
+      houseId: 113,
+      faction: 'horde',
+      set: 1,
+      minBuyout: null,
+      quantity: 0,
+      snapshotAt: 1500,
+    })
+  })
+
+  it('returns no houses while the region has no auction snapshot', async () => {
+    await seedDay('us', D, [{ id: 1 }])
+    await snapshot('eu', 110, 1000)
+    const r = await getItem(db, { region: 'us', itemId: 1 }, NOW)
+    expect(r.houses).toEqual([])
+  })
+})

@@ -138,6 +138,19 @@ export interface RealmPrice {
   historical: number | null
 }
 
+/** One Blizzard auction house's listings of an item, from the latest snapshot. */
+export interface HousePrice {
+  houseId: number
+  faction: Faction
+  /** set number 1 to 5 (the API gives no realm names) */
+  set: number
+  /** lowest buyout per unit; null when nothing is listed with a buyout */
+  minBuyout: number | null
+  quantity: number
+  /** the house's latest snapshot, unix s; null before its first one */
+  snapshotAt: number | null
+}
+
 export interface ItemResult {
   item: { id: number; name: string } | null
   current: ItemCurrent | null
@@ -147,6 +160,8 @@ export interface ItemResult {
   realm: RealmPrice | null
   /** every configured realm-faction of the region with a scan in the last 90 days */
   realms: RealmPrice[]
+  /** every configured auction house, empty while the region has no snapshot */
+  houses: HousePrice[]
 }
 
 export interface HistoryPoint {

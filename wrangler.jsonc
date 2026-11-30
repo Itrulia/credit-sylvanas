@@ -28,6 +28,15 @@
   "r2_buckets": [
     { "binding": "ARCHIVE", "bucket_name": "credit-sylvanas-tsm-archive" },
   ],
-  // must match REGION_CRON and REALM_CRON in src/server/ingest/jobs.ts character for character
-  "triggers": { "crons": ["50 * * * *", "15 */3 * * *"] },
+  // auction house jobs, one house per message: a big house needs about half
+  // of the 128 MB an invocation gets. Created once with
+  // `wrangler queues create credit-sylvanas-ah`.
+  "queues": {
+    "producers": [{ "binding": "AH_QUEUE", "queue": "credit-sylvanas-ah" }],
+    "consumers": [
+      { "queue": "credit-sylvanas-ah", "max_batch_size": 1, "max_retries": 2 },
+    ],
+  },
+  // must match REGION_CRON, REALM_CRON and AH_CRON in src/server/ingest/jobs.ts character for character
+  "triggers": { "crons": ["50 * * * *", "15 */3 * * *", "*/5 * * * *"] },
 }

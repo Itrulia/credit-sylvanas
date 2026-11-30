@@ -5,9 +5,15 @@ import { env } from 'cloudflare:workers'
 export function resetTables() {
   beforeEach(async () => {
     await env.DB.batch(
-      ['realm_snapshots', 'region_snapshots', 'items', 'imports'].map((t) =>
-        env.DB.prepare(`DELETE FROM ${t}`),
-      ),
+      [
+        'ah_daily',
+        'ah_items',
+        'ah_snapshots',
+        'realm_snapshots',
+        'region_snapshots',
+        'items',
+        'imports',
+      ].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
     )
   })
 }

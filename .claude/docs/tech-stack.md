@@ -62,11 +62,22 @@ limits that shape the code: 10 GB per database, 50M rows written per month
 included, 30 s CPU per invocation.
 
 Ingest is the Worker's `scheduled` handler. A custom server entry exports
-`{ fetch, scheduled }`, and Cron Triggers in `wrangler.jsonc` call it every hour
+`{ fetch, scheduled, queue }`, and Cron Triggers in `wrangler.jsonc` call it every hour
 (minute 50) for region files, since TSM publishes EU and NA at different
 times and an unchanged file is a 304, and every 3 hours for realm files (only while
 `src/config/realms.ts` has entries). Cron strings live in `wrangler.jsonc`
 and [DESIGN.md](../../docs/DESIGN.md) §3.
+
+Auction house listings come from the Blizzard API
+([external-services.md](external-services.md)). A `*/5` cron queues one
+message per active house on the `credit-sylvanas-ah` Cloudflare Queue
+(`AH_QUEUE`, `max_batch_size: 1`), and the Worker's `queue` handler ingests
+one house per invocation (`src/server/ingest/blizzard.ts`): conditional GET,
+summary per item (lowest unit buyout, quantity, listings), then one D1 batch.
+`ah_items` holds the latest summary and is only rewritten when the lowest
+buyout or quantity changes; `ah_daily` keeps the first snapshot of each UTC
+day; `ah_snapshots` logs every snapshot fetched (a 304 writes nothing). The
+cron queues nothing while the Blizzard secrets are unset.
 
 ## Dev only
 
@@ -87,7 +98,8 @@ downloads TSM files. Build scripts for `workerd` and `sharp` are allowed in
 
 ## Env, secrets and deploy
 
-`.env` is committed and holds public values only. `VITE_CONTACT_EMAIL` is the only contact shown on `/impressum` and `/privacy` (prerendered); while it is empty both pages say contact details are pending and `vite.config.ts` logs a warning. Never fill it with a guessed address. Secrets go in `.env.local`,
+`.env` is committed and holds public values only. `BLIZZARD_CLIENT_ID` and
+`BLIZZARD_CLIENT_SECRET` are Worker secrets (and `.env.local` lines). `VITE_CONTACT_EMAIL` is the only contact shown on `/impressum` and `/privacy` (prerendered); while it is empty both pages say contact details are pending and `vite.config.ts` logs a warning. Never fill it with a guessed address. Secrets go in `.env.local`,
 `.env.prod` or `.dev.vars`, all gitignored. Deploy only from a clean
 checkout of `main` after the full gate passes there: run
 `pnpm db:migrate:remote`, then `pnpm run deploy`. To run an ingest job

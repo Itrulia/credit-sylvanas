@@ -36,6 +36,34 @@ are `us`, `eu`, `kr` and `tw`. Forever has no pets or commodities files.
    last good data.
 6. Never fetch tradeskillmaster.com pages (they ban automated access).
 
+## Blizzard World of Warcraft API
+
+The second source: live listings per auction house, next to TSM's daily
+region prices (TSM stays the source of market value, sales and history; the
+API has listings only). Client credentials in the `BLIZZARD_CLIENT_ID` and
+`BLIZZARD_CLIENT_SECRET` secrets (`.env.local` locally), OAuth at
+`https://oauth.battle.net/token`. Only the queue consumer calls it.
+
+- Namespace `dynamic-forever-{region}`. Auctions hang off rulesets, not
+  connected realms: `/data/wow/ruleset/{id}/auctions/index`,
+  `/auctions/{house}` (item listings, `buyout` per stack) and
+  `/auctions/{house}/commodities` (`unit_price`). All four rulesets (1 PvP,
+  2 Normal, 3 Roleplay, 15 Roleplay PvP) list the same 15 houses with the
+  same data, so only ruleset 1 is polled. Realm and connected-realm indexes
+  answer 404: Forever realm names are still unknown.
+- The houses form five sets of Alliance, Horde and Blackwater (ids in
+  `src/config/auction-houses.ts`, the same in EU and NA). Blackwater is not
+  ingested; set 3 had no listings on 2026-11-30 and stays inactive.
+- Big houses are about 24 MB of JSON (234k listings) plus 13 MB of
+  commodities. Snapshots change about hourly; `If-Modified-Since` with the
+  stored `Last-Modified` answers 304. An empty house answers without an
+  `auctions` key.
+- Terms: credit Blizzard where its data is shown, no paid features on top of
+  API data, one API client (never more to dodge rate limits). Public docs
+  for Forever are thin: the Classic
+  [Game Data APIs](https://community.developer.battle.net/documentation/world-of-warcraft-classic/game-data-apis)
+  page plus what was verified live.
+
 ## Wowhead
 
 Wowhead Forever tooltips, client-side only and as progressive enhancement:

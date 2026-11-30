@@ -20,21 +20,25 @@ const VERSION_TTL_MS = 60_000
 let memo: { at: number; version: string } | null = null
 
 /**
- * Latest imported import id. A new import changes it, so every colo misses
- * the old cache entries; skipped and failed fetches leave it alone. Memoised
+ * Latest imported TSM import id and auction house snapshot id. A new import
+ * or snapshot changes it, so every colo misses the old cache entries;
+ * skipped and failed fetches leave it alone. Memoised
  * per isolate so a page view costs at most one D1 read a minute.
  */
 export async function dataVersion(db: D1Database, now = Date.now()) {
   if (memo && now - memo.at < VERSION_TTL_MS) {
     return memo.version
   }
-  // walks the rowid from the top and stops at the first imported row
+  // each walks its rowid from the top and stops at the first imported row;
+  // auction house snapshots land hourly per house, TSM files daily
   const row = await db
     .prepare(
-      `SELECT id FROM imports WHERE status = 'imported' ORDER BY id DESC LIMIT 1`,
+      `SELECT
+        (SELECT id FROM imports WHERE status = 'imported' ORDER BY id DESC LIMIT 1) AS tsm,
+        (SELECT id FROM ah_snapshots WHERE status = 'imported' ORDER BY id DESC LIMIT 1) AS ah`,
     )
-    .first<{ id: number }>()
-  memo = { at: now, version: String(row?.id ?? 0) }
+    .first<{ tsm: number | null; ah: number | null }>()
+  memo = { at: now, version: `${row?.tsm ?? 0}.${row?.ah ?? 0}` }
   return memo.version
 }
 

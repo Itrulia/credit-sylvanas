@@ -3,6 +3,8 @@ import { REALMS } from '../../config/realms.ts'
 import type { RealmConfig } from '../../config/realms.ts'
 import { REGIONS } from '../../config/regions.ts'
 import type { ArchiveBucket } from './archive.ts'
+import { enqueueHouses } from './blizzard.ts'
+import type { AuctionEnv } from './blizzard.ts'
 import { runIngest } from './ingest.ts'
 import type { FetchFn } from './ingest.ts'
 import { purgeEdgeCache } from './purge.ts'
@@ -14,6 +16,9 @@ import type { PurgeConfig } from './purge.ts'
 // unchanged file answers 304, so a check downloads and stores nothing.
 export const REGION_CRON = '50 * * * *'
 export const REALM_CRON = '15 */3 * * *'
+// Blizzard regenerates each auction house about hourly; a check is a cheap
+// 304, so polling every 5 minutes picks a new snapshot up within minutes.
+export const AH_CRON = '*/5 * * * *'
 
 export const TSM_BASE = 'https://public-data.tradeskillmaster.com'
 
@@ -82,9 +87,13 @@ export async function runJob(
 
 export async function runScheduled(
   controller: Pick<ScheduledController, 'cron' | 'scheduledTime'>,
-  env: IngestEnv,
+  env: IngestEnv & AuctionEnv,
   fetchFn: FetchFn = globalFetch,
 ) {
+  if (controller.cron === AH_CRON) {
+    await enqueueHouses(env)
+    return []
+  }
   const kind =
     controller.cron === REGION_CRON
       ? 'region'
