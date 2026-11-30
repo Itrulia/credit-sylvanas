@@ -7,7 +7,7 @@ import { renderAtItems } from './test-router'
 afterEach(cleanup)
 
 it('first page: shows the range, Prev is disabled and Next keeps the search', async () => {
-  renderAtItems(<Pager page={1} total={4812} />, '/us/items?q=bar')
+  renderAtItems(<Pager page={1} total={4812} />, '/us/pvp/horde/items?q=bar')
   expect(await screen.findByText('Showing 1–50 of 4,812')).toBeTruthy()
   expect(screen.queryByRole('link', { name: /Previous page/ })).toBeNull()
   expect(
@@ -15,15 +15,15 @@ it('first page: shows the range, Prev is disabled and Next keeps the search', as
   ).toBeTruthy()
   expect(
     screen.getByRole('link', { name: /Next page/ }).getAttribute('href'),
-  ).toBe('/us/items?q=bar&page=2')
+  ).toBe('/us/pvp/horde/items?q=bar&page=2')
 })
 
 it('last page: Prev to page 1 drops the default page param, Next is disabled', async () => {
-  renderAtItems(<Pager page={2} total={60} />, '/us/items?page=2')
+  renderAtItems(<Pager page={2} total={60} />, '/us/pvp/horde/items?page=2')
   expect(await screen.findByText('Showing 51–60 of 60')).toBeTruthy()
   expect(
     screen.getByRole('link', { name: /Previous page/ }).getAttribute('href'),
-  ).toBe('/us/items')
+  ).toBe('/us/pvp/horde/items')
   expect(screen.queryByRole('link', { name: /Next page/ })).toBeNull()
 })
 

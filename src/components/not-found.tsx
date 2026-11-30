@@ -9,9 +9,9 @@ import { SITE } from '#/lib/seo'
 import { CommandPaletteTrigger } from './command-palette/command-palette-trigger'
 import { StatePanel } from './state-panel'
 
-// what $region's beforeLoad passes to notFound({ data })
+// what the region and house layouts pass to notFound({ data })
 const Missing = z.object({
-  kind: z.enum(['region', 'realm', 'item']),
+  kind: z.enum(['region', 'house', 'item']),
   value: z.string(),
 })
 
@@ -62,15 +62,15 @@ export function NotFound({ data }: { data?: unknown }) {
             ))}
           </ul>
         </StatePanel>
-      ) : kind === 'realm' ? (
+      ) : kind === 'house' ? (
         <StatePanel
           as="h1"
           icon="search"
-          title={m.shell_notFoundRealmTitle({ value })}
+          title={m.shell_notFoundHouseTitle({ value })}
         >
           <p>
             <Link to="/$region" params={{ region }} className={link}>
-              {m.shell_notFoundRealmLink({ region: name })}
+              {m.shell_notFoundHouseLink({ region: name })}
             </Link>
           </p>
         </StatePanel>
@@ -84,7 +84,7 @@ export function NotFound({ data }: { data?: unknown }) {
           <p>{m.shell_notFoundBody()}</p>
           <p>
             <Link to="/$region" params={{ region }} className={link}>
-              {m.shell_notFoundMarketLink({ region: name })}
+              {m.shell_notFoundHouseLink({ region: name })}
             </Link>
           </p>
         </StatePanel>

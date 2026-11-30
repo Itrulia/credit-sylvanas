@@ -19,6 +19,46 @@ afterEach(() => {
   localStorage.clear()
 })
 
+// first: a store stays memory-only once a test makes its writes fail
+describe('saved items with a house', () => {
+  it('keeps the house and tells the same item on two houses apart', () => {
+    const pvp = { ...item(1), ruleset: 'pvp', faction: 'horde' } as const
+    const normal = { ...item(1), ruleset: 'normal', faction: 'horde' } as const
+    rememberRecent(pvp)
+    rememberRecent(normal)
+    rememberRecent(pvp)
+    expect(recentItems.read()).toEqual([pvp, normal])
+  })
+
+  it('still reads entries saved before houses existed', () => {
+    localStorage.setItem('favourite-items', JSON.stringify([item(7)]))
+    expect(favouriteItems.read()).toEqual([item(7)])
+  })
+
+  it('counts a favourite saved before houses as one on every house, and one toggle removes it', () => {
+    localStorage.setItem('favourite-items', JSON.stringify([item(7), item(8)]))
+    const onHouse = { ...item(7), ruleset: 'pvp', faction: 'horde' } as const
+    expect(isFavourite(favouriteItems.read(), onHouse)).toBe(true)
+    toggleFavourite(onHouse)
+    expect(favouriteItems.read()).toEqual([item(8)])
+  })
+
+  it('replaces a recent entry saved before houses when its item is viewed on a house', () => {
+    localStorage.setItem('recent-items', JSON.stringify([item(7), item(8)]))
+    const onHouse = { ...item(7), ruleset: 'pvp', faction: 'horde' } as const
+    rememberRecent(onHouse)
+    expect(recentItems.read()).toEqual([onHouse, item(8)])
+  })
+
+  it('drops an entry with a bad house', () => {
+    localStorage.setItem(
+      'favourite-items',
+      JSON.stringify([{ ...item(7), ruleset: 'rp', faction: 'horde' }]),
+    )
+    expect(favouriteItems.read()).toEqual([])
+  })
+})
+
 describe('recent items', () => {
   it('keeps the last three, newest first, unique per region and item', () => {
     rememberRecent(item(1))

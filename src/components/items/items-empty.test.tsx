@@ -36,7 +36,7 @@ it('no results: names the query and region, then the most sold items', async () 
   ).toBeTruthy()
   expect(
     screen.getByRole('link', { name: 'Arcanite Bar' }).getAttribute('href'),
-  ).toBe('/us/items/1')
+  ).toBe('/us/pvp/horde/items/1')
   expect(screen.getByRole('link', { name: 'Runecloth' })).toBeTruthy()
 })
 
@@ -55,7 +55,7 @@ it('numeric miss: names the id and links to Wowhead', async () => {
 it('page past end: says so and links back to page 1, keeping q and sort', async () => {
   renderAtItems(
     <ItemsEmpty region="us" q="bar" page={9} total={60} popular={popular} />,
-    '/us/items?q=bar&sort=name&page=9',
+    '/us/pvp/horde/items?q=bar&sort=name&page=9',
   )
   expect(
     await screen.findByRole('heading', { name: 'There is no page 9.' }),
@@ -64,6 +64,6 @@ it('page past end: says so and links back to page 1, keeping q and sort', async 
     screen.getByText(/60 items matching "bar" fit on 2 pages/),
   ).toBeTruthy()
   const back = screen.getByRole('link', { name: 'Back to page 1' })
-  expect(back.getAttribute('href')).toBe('/us/items?q=bar&sort=name')
+  expect(back.getAttribute('href')).toBe('/us/pvp/horde/items?q=bar&sort=name')
   expect(screen.getByRole('link', { name: 'Arcanite Bar' })).toBeTruthy()
 })

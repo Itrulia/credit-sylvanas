@@ -155,7 +155,7 @@ export function MoverBars({
   nextDay,
   days,
 }: MoverBarsProps) {
-  const navigate = useNavigate({ from: '/$region/' })
+  const navigate = useNavigate({ from: '/$region/$ruleset/$faction/' })
   const id = useId()
   const [up, down] = useSuspenseQueries({
     queries: window

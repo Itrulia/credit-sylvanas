@@ -11,7 +11,7 @@ import type { DynamicGroup } from '../command-palette/command'
 import { Icon } from '../icon'
 import { ItemLink } from '../item-link'
 import { Money } from '../money'
-import { useRegion } from './site-commands'
+import { houseOrChooser, useHouse, useRegion } from './site-commands'
 
 const MIN_CHARS = 2
 const DEBOUNCE_MS = 200
@@ -23,6 +23,7 @@ const DEBOUNCE_MS = 200
 export function useItemSearchGroups(query: string): DynamicGroup[] {
   const navigate = useNavigate()
   const region = useRegion()
+  const house = useHouse()
   // the region is in the label: on / and /about it is not in the URL
   const GROUP = {
     id: 'items',
@@ -72,11 +73,14 @@ export function useItemSearchGroups(query: string): DynamicGroup[] {
             title: m.palette_itemSearchAll(),
             icon: <Icon name="search" />,
             perform: () =>
-              void navigate({
-                to: '/$region/items',
-                params: { region },
-                search: { q },
-              }),
+              void (house
+                ? navigate({
+                    to: '/$region/$ruleset/$faction/items',
+                    params: house,
+                    search: { q },
+                  })
+                : // shortcut: q is lost via the chooser (next carries no search), pass q through it if visitors miss it
+                  navigate({ href: houseOrChooser(house, region, 'items') })),
           },
         ],
       },
@@ -95,6 +99,8 @@ export function useItemSearchGroups(query: string): DynamicGroup[] {
               id={row.id}
               name={row.name}
               region={region}
+              ruleset={house?.ruleset}
+              faction={house?.faction}
               className="min-w-0"
             />
             <span className="flex shrink-0 items-center gap-3 text-xs font-normal text-muted-foreground">
@@ -113,8 +119,7 @@ export function useItemSearchGroups(query: string): DynamicGroup[] {
         ),
         perform: () =>
           void navigate({
-            to: '/$region/items/$itemId',
-            params: { region, itemId: String(row.id) },
+            href: houseOrChooser(house, region, `items/${row.id}`),
           }),
       })),
     },

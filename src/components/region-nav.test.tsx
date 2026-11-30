@@ -8,53 +8,74 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
-  retainSearchParams,
+  stripSearchParams,
 } from '@tanstack/react-router'
-import { contextSearch, itemsSearch } from '#/lib/search'
+import { ITEMS_DEFAULTS, itemsSearch } from '#/lib/search'
+import { ContextBar } from './context-bar'
 import { RegionNav } from './region-nav'
 
 afterEach(cleanup)
 
-it('switches region keeping the page and q, dropping realm and faction', async () => {
+function renderAtHouseItems(url: string) {
   const root = createRootRoute({ component: Outlet })
-  const region = createRoute({
+  const house = createRoute({
     getParentRoute: () => root,
-    path: '$region',
-    validateSearch: contextSearch,
-    search: { middlewares: [retainSearchParams(['realm', 'faction'])] },
-    component: () => <Outlet />,
+    path: '$region/$ruleset/$faction',
+    component: Outlet,
   })
   const items = createRoute({
-    getParentRoute: () => region,
+    getParentRoute: () => house,
     path: 'items',
     validateSearch: itemsSearch,
+    search: { middlewares: [stripSearchParams(ITEMS_DEFAULTS)] },
     component: function Items() {
-      const { region: current } = items.useParams()
-      return <RegionNav current={current} />
+      const { region } = items.useParams()
+      return (
+        <>
+          <RegionNav current={region} />
+          <ContextBar
+            ruleset="pvp"
+            faction="horde"
+            updatedAt={null}
+            fetchedAt={null}
+          />
+        </>
+      )
     },
   })
   const router = createRouter({
-    routeTree: root.addChildren([region.addChildren([items])]),
-    history: createMemoryHistory({
-      initialEntries: ['/us/items?q=bar&realm=x&faction=horde'],
-    }),
+    routeTree: root.addChildren([house.addChildren([items])]),
+    history: createMemoryHistory({ initialEntries: [url] }),
   })
   render(<RouterProvider router={router} />)
+}
+
+it('switches region keeping the house, the page and q', async () => {
+  renderAtHouseItems('/us/pvp/horde/items?q=bar')
   const eu = await screen.findByRole('link', { name: 'EU' })
-  const href = eu.getAttribute('href')!
-  expect(href.startsWith('/eu/items')).toBe(true)
-  expect(href).toContain('q=bar')
-  expect(href).not.toContain('realm=')
-  expect(href).not.toContain('faction=')
+  expect(eu.getAttribute('href')).toBe('/eu/pvp/horde/items?q=bar')
   expect(
     screen.getByRole('link', { name: 'NA' }).getAttribute('aria-current'),
   ).toBe('page')
   // EU first, then NA, then KR and TW shown but switched off
-  const names = screen.getAllByRole('listitem').map((li) => li.textContent)
+  const regions = screen.getByRole('navigation', { name: /region/i })
+  const names = [...regions.querySelectorAll('li')].map((li) => li.textContent)
   expect(names).toEqual(['EU', 'NA', 'KR', 'TW'])
   for (const name of ['KR', 'TW']) {
     const off = screen.getByRole('link', { name })
     expect(off.getAttribute('href')).toBeNull()
     expect(off.getAttribute('aria-disabled')).toBe('true')
   }
+})
+
+it('switches ruleset or faction keeping the region, the page and q', async () => {
+  renderAtHouseItems('/us/pvp/horde/items?q=bar')
+  const roleplay = await screen.findByRole('link', { name: 'Roleplay' })
+  expect(roleplay.getAttribute('href')).toBe('/us/roleplay/horde/items?q=bar')
+  expect(
+    screen.getByRole('link', { name: 'Alliance' }).getAttribute('href'),
+  ).toBe('/us/pvp/alliance/items?q=bar')
+  expect(
+    screen.getByRole('link', { name: 'PvP' }).getAttribute('aria-current'),
+  ).toBe('page')
 })

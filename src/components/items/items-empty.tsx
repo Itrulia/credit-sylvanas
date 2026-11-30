@@ -61,7 +61,7 @@ export function ItemsEmpty({
         title={m.items_pastEndTitle({ page })}
         actions={
           <Link
-            from="/$region/items/"
+            from="/$region/$ruleset/$faction/items/"
             to="."
             search={(prev) => ({ ...prev, page: undefined })}
             className="inline-flex min-h-11 items-center underline"

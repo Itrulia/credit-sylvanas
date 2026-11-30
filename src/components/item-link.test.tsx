@@ -55,3 +55,16 @@ it('rescans Wowhead links once per frame after tagging', () => {
   frame(0)
   expect(refreshLinks).toHaveBeenCalledTimes(1)
 })
+
+it('links into the house it is given, else the one in the URL, else the chooser', async () => {
+  renderInRouter(
+    <>
+      <ItemLink id={1} name="Given" region="eu" ruleset="pvp" faction="horde" />
+      <ItemLink id={2} name="Chooser" region="eu" />
+    </>,
+  )
+  const href = async (name: string) =>
+    (await screen.findByRole('link', { name })).getAttribute('href')
+  expect(await href('Given')).toBe('/eu/pvp/horde/items/1')
+  expect(await href('Chooser')).toBe('/eu?next=items%2F2')
+})

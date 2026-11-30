@@ -32,3 +32,7 @@ export const AUCTION_HOUSES: readonly AuctionHouse[] = (
 )
 
 export const findHouse = (id: number) => AUCTION_HOUSES.find((h) => h.id === id)
+
+/** The Blizzard house id for a ruleset slug and faction. */
+export const houseIdFor = (realm: string, faction: AuctionHouse['faction']) =>
+  AUCTION_HOUSES.find((h) => h.realm === realm && h.faction === faction)?.id

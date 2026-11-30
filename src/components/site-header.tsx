@@ -1,56 +1,85 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { m } from '#/paraglide/messages.js'
-import type { Region } from '#/lib/search'
+import type { House } from '#/lib/house'
+import type { HousePage, Region } from '#/lib/search'
 import { cn } from '#/lib/utils'
 import { CommandPaletteTrigger } from './command-palette/command-palette-trigger'
 import { useCommandPalette } from './command-palette/command-palette-provider'
+import { HouseLink } from './house-link'
 import { Icon } from './icon'
 import { RegionNav } from './region-nav'
-import { useCurrentRegion, useRegion } from './search/site-commands'
+import { useCurrentRegion, useHouse, useRegion } from './search/site-commands'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from './ui/sheet'
 
-const NAV = [
-  { label: m.shell_navMarket, to: '/$region' },
-  { label: m.shell_navItems, to: '/$region/items' },
-  { label: m.shell_navHeatmaps, to: '/$region/heatmap' },
-  { label: m.shell_navRealms, to: '/$region/realms' },
-] as const
+const HOUSE_NAV: { label: () => string; page: HousePage }[] = [
+  { label: m.shell_navMarket, page: '' },
+  { label: m.shell_navItems, page: 'items' },
+  { label: m.shell_navHeatmaps, page: 'heatmap' },
+]
 
 const navLink =
   'relative inline-flex h-9 items-center px-2 text-sm font-medium text-muted-foreground hover:text-foreground pointer-coarse:h-11'
 const navActive =
   'text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:bg-brand-tomato'
 
+const active = { className: navActive, 'aria-current': 'page' } as const
+
+/** House pages link to the house; without one they go through the chooser. */
 function MainNav({
   region,
+  house,
   vertical,
   onNavigate,
 }: {
   region: Region
+  house: House | null
   vertical?: boolean
   onNavigate?: () => void
 }) {
   return (
     <nav aria-label={m.shell_mainNavLabel()}>
       <ul className={cn('flex', vertical ? 'flex-col gap-1' : 'gap-1')}>
-        {NAV.map((item) => (
-          <li key={item.to}>
-            <Link
-              to={item.to}
-              params={{ region }}
-              activeOptions={{
-                exact: item.to === '/$region',
-                includeSearch: false,
-              }}
-              className={navLink}
-              activeProps={{ className: navActive, 'aria-current': 'page' }}
-              onClick={onNavigate}
-            >
-              {item.label()}
-            </Link>
+        {HOUSE_NAV.map((item) => (
+          <li key={item.page}>
+            {house ? (
+              <HouseLink
+                house={house}
+                page={item.page}
+                activeOptions={{
+                  exact: item.page === '',
+                  includeSearch: false,
+                }}
+                className={navLink}
+                activeProps={active}
+                onClick={onNavigate}
+              >
+                {item.label()}
+              </HouseLink>
+            ) : (
+              <Link
+                to="/$region"
+                params={{ region }}
+                search={item.page ? { next: item.page } : {}}
+                className={navLink}
+                onClick={onNavigate}
+              >
+                {item.label()}
+              </Link>
+            )}
           </li>
         ))}
+        <li>
+          <Link
+            to="/$region/realms"
+            params={{ region }}
+            className={navLink}
+            activeProps={active}
+            onClick={onNavigate}
+          >
+            {m.shell_navRealms()}
+          </Link>
+        </li>
       </ul>
     </nav>
   )
@@ -73,6 +102,7 @@ function Wordmark() {
 export function SiteHeader() {
   const current = useCurrentRegion()
   const region = useRegion()
+  const house = useHouse()
   const { open } = useCommandPalette()
   const [menuOpen, setMenuOpen] = useState(false)
   return (
@@ -80,7 +110,7 @@ export function SiteHeader() {
       <div className="page-wrap flex h-14 items-center gap-3">
         <Wordmark />
         <div className="hidden lg:block">
-          <MainNav region={region} />
+          <MainNav region={region} house={house} />
         </div>
         <div className="hidden flex-1 justify-center md:flex">
           <CommandPaletteTrigger />
@@ -112,6 +142,7 @@ export function SiteHeader() {
               <SheetTitle>{m.shell_menuTitle()}</SheetTitle>
               <MainNav
                 region={region}
+                house={house}
                 vertical
                 onNavigate={() => setMenuOpen(false)}
               />

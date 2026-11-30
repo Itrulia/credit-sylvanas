@@ -49,14 +49,16 @@ export function RegionStrip({
               )}
             >
               <th scope="row" className="py-2 text-left font-[inherit]">
+                {/* the same house in the other region */}
                 <Link
-                  to="/$region/items/$itemId"
-                  params={{ region: r.region, itemId: String(itemId) }}
-                  search={(prev) => ({
+                  from="/$region/$ruleset/$faction/items/$itemId"
+                  to="/$region/$ruleset/$faction/items/$itemId"
+                  params={(prev) => ({
                     ...prev,
-                    realm: undefined,
-                    faction: undefined,
+                    region: r.region,
+                    itemId: String(itemId),
                   })}
+                  search={(prev: Record<string, unknown>) => prev}
                   aria-current={r.region === region ? 'page' : undefined}
                   className="inline-flex min-h-6 min-w-11 items-center underline pointer-coarse:min-h-11"
                 >

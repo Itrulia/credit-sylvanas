@@ -1,9 +1,10 @@
 import '@tanstack/react-start/server-only'
 import {
-  contextSearch,
+  chooserSearch,
   heatmapSearch,
   itemSearch,
   itemsSearch,
+  legacySearch,
   marketSearch,
   realmsSearch,
 } from '../lib/search.ts'
@@ -59,7 +60,9 @@ export const resetDataVersion = () => {
 
 const KNOWN_PARAMS = new Set(
   [
-    contextSearch,
+    // realm and faction only reach the 301 routes of pre-house URLs
+    legacySearch,
+    chooserSearch,
     heatmapSearch,
     itemSearch,
     itemsSearch,
@@ -67,6 +70,10 @@ const KNOWN_PARAMS = new Set(
     realmsSearch,
   ].flatMap((schema) => Object.keys(schema.shape)),
 )
+
+// realm and faction mean something only on the pre-house URLs that 301
+const LEGACY_ONLY = new Set(Object.keys(legacySearch.shape))
+const LEGACY_PATH = /^\/[a-z]+(\/items(\/[^/]+)?|\/heatmap)?\/?$/
 
 /**
  * Pages render the same with or without params no route validates (fbclid,
@@ -78,7 +85,10 @@ export function canonicalRequest(request: Request): Request {
   if (url.pathname.startsWith('/_serverFn/') || !url.search) {
     return request
   }
-  const kept = [...url.searchParams].filter(([k]) => KNOWN_PARAMS.has(k))
+  const legacy = LEGACY_PATH.test(url.pathname)
+  const kept = [...url.searchParams].filter(
+    ([k]) => KNOWN_PARAMS.has(k) && (legacy || !LEGACY_ONLY.has(k)),
+  )
   kept.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
   const search = new URLSearchParams(kept).toString()
   if (search === url.search.slice(1)) {

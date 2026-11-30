@@ -6,20 +6,32 @@ Prices are shown in gold, silver and copper (1 gold = 100 silver = 10,000 copper
 
 Pricing data from TradeSkillMaster (https://tradeskillmaster.com). The site has no bulk download, export or API, because TradeSkillMaster's terms do not allow republishing their data in bulk.
 
-Each item has its own page at https://credit-sylvanas.app/{region}/items/{itemId}, where region is eu or us (NA) and itemId is the World of Warcraft item id.
+Forever has one auction house per region, ruleset and faction, and each one has its pages under https://credit-sylvanas.app/{region}/{ruleset}/{faction}. Region is eu or us (NA), ruleset is pvp, normal, roleplay or roleplay-pvp, and faction is alliance or horde. Below that are /items, /heatmap and /items/{itemId}, where itemId is the World of Warcraft item id. Most numbers on these pages still cover the whole region while per-house data is being added.
 
-Last reviewed 2026-11-22.
+Last reviewed 2026-11-30.
 
 ## Prices
 
-- [EU market](https://credit-sylvanas.app/eu): Most traded items, biggest price moves and hottest items on the EU auction house.
-- [NA market](https://credit-sylvanas.app/us): Most traded items, biggest price moves and hottest items on the NA (Americas) auction house.
-- [EU items](https://credit-sylvanas.app/eu/items): Search and sort every EU item by market value, sale rate and daily sales.
-- [NA items](https://credit-sylvanas.app/us/items): Search and sort every NA item by market value, sale rate and daily sales.
-- [EU heatmaps](https://credit-sylvanas.app/eu/heatmap): How EU prices compare with the other regions, and daily price changes for traded items.
-- [NA heatmaps](https://credit-sylvanas.app/us/heatmap): How NA prices compare with the other regions, and daily price changes for traded items.
-- [EU realms](https://credit-sylvanas.app/eu/realms): The four EU rulesets (PvP, Normal, Roleplay, Roleplay PvP). Forever has one auction house per ruleset and faction.
-- [NA realms](https://credit-sylvanas.app/us/realms): The four NA rulesets, with one auction house per ruleset and faction.
+- [EU auction houses](https://credit-sylvanas.app/eu): Pick an EU auction house by ruleset and faction.
+- [NA auction houses](https://credit-sylvanas.app/us): Pick an NA (Americas) auction house by ruleset and faction.
+- [EU realms](https://credit-sylvanas.app/eu/realms): The four EU rulesets (PvP, Normal, Roleplay, Roleplay PvP), each with an Alliance and a Horde house.
+- [NA realms](https://credit-sylvanas.app/us/realms): The four NA rulesets, each with an Alliance and a Horde house.
+- [EU PvP Alliance](https://credit-sylvanas.app/eu/pvp/alliance): Most traded items and biggest price moves on this house.
+- [EU PvP Horde](https://credit-sylvanas.app/eu/pvp/horde): Most traded items and biggest price moves on this house.
+- [EU Normal Alliance](https://credit-sylvanas.app/eu/normal/alliance): Most traded items and biggest price moves on this house.
+- [EU Normal Horde](https://credit-sylvanas.app/eu/normal/horde): Most traded items and biggest price moves on this house.
+- [EU Roleplay Alliance](https://credit-sylvanas.app/eu/roleplay/alliance): Most traded items and biggest price moves on this house.
+- [EU Roleplay Horde](https://credit-sylvanas.app/eu/roleplay/horde): Most traded items and biggest price moves on this house.
+- [EU Roleplay PvP Alliance](https://credit-sylvanas.app/eu/roleplay-pvp/alliance): Most traded items and biggest price moves on this house.
+- [EU Roleplay PvP Horde](https://credit-sylvanas.app/eu/roleplay-pvp/horde): Most traded items and biggest price moves on this house.
+- [NA PvP Alliance](https://credit-sylvanas.app/us/pvp/alliance): Most traded items and biggest price moves on this house.
+- [NA PvP Horde](https://credit-sylvanas.app/us/pvp/horde): Most traded items and biggest price moves on this house.
+- [NA Normal Alliance](https://credit-sylvanas.app/us/normal/alliance): Most traded items and biggest price moves on this house.
+- [NA Normal Horde](https://credit-sylvanas.app/us/normal/horde): Most traded items and biggest price moves on this house.
+- [NA Roleplay Alliance](https://credit-sylvanas.app/us/roleplay/alliance): Most traded items and biggest price moves on this house.
+- [NA Roleplay Horde](https://credit-sylvanas.app/us/roleplay/horde): Most traded items and biggest price moves on this house.
+- [NA Roleplay PvP Alliance](https://credit-sylvanas.app/us/roleplay-pvp/alliance): Most traded items and biggest price moves on this house.
+- [NA Roleplay PvP Horde](https://credit-sylvanas.app/us/roleplay-pvp/horde): Most traded items and biggest price moves on this house.
 
 ## About
 

@@ -34,7 +34,7 @@ function Step({
   }
   return (
     <Link
-      from="/$region/items/"
+      from="/$region/$ruleset/$faction/items/"
       to="."
       search={(prev) => ({ ...prev, page: page === 1 ? undefined : page })}
       className={cn(STEP, 'hover:bg-accent')}

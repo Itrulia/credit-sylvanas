@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { useNavigate, useParams } from '@tanstack/react-router'
+import { houseLabel } from '#/config/houses'
 import { REGION_INFO } from '#/config/regions'
+import { chooserPath, housePath } from '#/lib/house'
 import {
   favouriteItems,
   isFavourite,
@@ -21,25 +23,35 @@ export function savedItemCommand(
   group: string,
   navigate: Navigate,
 ): Command {
+  const { region, ruleset, faction } = item
+  const page = `items/${item.itemId}` as const
+  const house = ruleset && faction ? { region, ruleset, faction } : null
   return {
-    id: `${group}-${item.region}-${item.itemId}`,
+    id: `${group}-${region}-${ruleset ?? ''}-${faction ?? ''}-${item.itemId}`,
     group,
     title: itemName(item.name, item.itemId),
     keywords: [String(item.itemId)],
-    section: REGION_INFO[item.region].name,
+    section: house
+      ? m.palette_savedSection({
+          region: REGION_INFO[region].name,
+          house: houseLabel(house.ruleset, house.faction),
+        })
+      : REGION_INFO[region].name,
     // an item link, so Wowhead puts the item's icon in front of the name
     content: (
       <ItemLink
         id={item.itemId}
         name={item.name}
-        region={item.region}
+        region={region}
+        ruleset={ruleset}
+        faction={faction}
         className="min-w-0"
       />
     ),
+    // entries saved before houses existed open through the chooser
     perform: () =>
       void navigate({
-        to: '/$region/items/$itemId',
-        params: { region: item.region, itemId: String(item.itemId) },
+        href: house ? housePath(house, page) : chooserPath(region, page),
       }),
   }
 }
@@ -71,7 +83,10 @@ export function useSavedItemGroups(query: string): DynamicGroup[] {
   }
   const shownRecent = recent.filter(
     (item) =>
-      item.region !== params.region || String(item.itemId) !== params.itemId,
+      item.region !== params.region ||
+      item.ruleset !== params.ruleset ||
+      item.faction !== params.faction ||
+      String(item.itemId) !== params.itemId,
   )
   const shownFavourites = favouriteCommands
     .filter((_, i) => !isFavourite(recent, favourites[i]))

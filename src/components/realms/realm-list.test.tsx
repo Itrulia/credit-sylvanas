@@ -40,7 +40,7 @@ it('shows the shipped empty state with a link to the market', async () => {
   ).toBe('/us')
 })
 
-it('lists realms with a ruleset badge and a link per faction', async () => {
+it('lists realms with a ruleset badge and a link to each house', async () => {
   setup(REALMS)
   const list = await screen.findByRole('list', { name: 'NA realms' })
   const [gilneas] = within(list).getAllByRole('listitem')
@@ -50,12 +50,12 @@ it('lists realms with a ruleset badge and a link per faction', async () => {
     within(gilneas)
       .getByRole('link', { name: 'Gilneas Alliance' })
       .getAttribute('href'),
-  ).toBe('/us?realm=gilneas&faction=alliance')
+  ).toBe('/us/gilneas/alliance')
   expect(
     within(gilneas)
       .getByRole('link', { name: 'Gilneas Horde' })
       .getAttribute('href'),
-  ).toBe('/us?realm=gilneas&faction=horde')
+  ).toBe('/us/gilneas/horde')
 })
 
 it('filters by ruleset', async () => {
@@ -70,7 +70,9 @@ it('filters by ruleset', async () => {
 
 it('says when a ruleset filter matches nothing and offers all types', async () => {
   setup(REALMS, 'rp-pvp')
-  expect(await screen.findByText('No RP-PvP realms added for NA.')).toBeTruthy()
+  expect(
+    await screen.findByText('No Roleplay PvP realms added for NA.'),
+  ).toBeTruthy()
   expect(
     screen
       .getByRole('link', { name: 'Show all realm types' })

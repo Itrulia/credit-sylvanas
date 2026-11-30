@@ -12,6 +12,17 @@ sells for, how its price moved over the last 90 days, and how it compares
 between regions and auction houses. KR and TW are shown as not yet
 available.
 
+Every price page belongs to one auction house, so its address names the
+region, the ruleset and the faction: `/eu/pvp/alliance` is the market,
+with `/items`, `/items/{id}` and `/heatmap` below it. `/` and `/eu` (or
+`/us`) let the visitor pick a house. The browser remembers the last pick in
+local storage and goes straight there on the next visit; the server never
+sees it, so every visitor gets the same page from the cache. Old addresses
+without a house, like `/eu/items`, redirect permanently to the house named
+in their `?realm=&faction=` or to the picker, which then opens the page the
+link meant. Until the per-house data lands, most numbers on a house page
+still cover the whole region.
+
 ## Where the prices come from
 
 There are two sources, and each answers a different question.

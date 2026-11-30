@@ -59,17 +59,17 @@ it('names the missing region and lists the real ones', async () => {
   )
 })
 
-it('names an unknown realm and links to the region prices', async () => {
-  setup('/eu?realm=nope', { kind: 'realm', value: 'nope' })
+it('names an unknown auction house and links to the chooser', async () => {
+  setup('/eu', { kind: 'house', value: 'pve/horde' })
   expect(
     await screen.findByRole('heading', {
       level: 1,
-      name: 'We don\'t track "nope" yet.',
+      name: 'There\'s no "pve/horde" auction house.',
     }),
   ).toBeTruthy()
   expect(
     screen
-      .getByRole('link', { name: 'See EU region prices' })
+      .getByRole('link', { name: 'See the auction houses in EU' })
       .getAttribute('href'),
   ).toBe('/eu')
 })
@@ -84,7 +84,9 @@ it('offers search and the market for an unknown path', async () => {
     screen.getByRole('button', { name: /search or jump to/i }),
   ).toBeTruthy()
   expect(
-    screen.getByRole('link', { name: 'Go to NA market' }).getAttribute('href'),
+    screen
+      .getByRole('link', { name: 'See the auction houses in NA' })
+      .getAttribute('href'),
   ).toBe('/us')
 })
 

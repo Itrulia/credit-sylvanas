@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { z } from 'zod'
-import { Region } from '#/lib/search'
+import { Faction, HouseRuleset, Region } from '#/lib/search'
 
 // Per-viewer conveniences kept only in this browser's local storage: the
 // palette lists recently viewed and favourite items without a request.
@@ -8,12 +8,25 @@ export const SavedItem = z.object({
   region: Region,
   itemId: z.number().int().positive(),
   name: z.string().max(200),
+  // missing on entries saved before item pages moved under a house
+  ruleset: HouseRuleset.optional(),
+  faction: Faction.optional(),
 })
 export type SavedItem = z.infer<typeof SavedItem>
 
 const EMPTY: SavedItem[] = []
 const same = (a: SavedItem, b: SavedItem) =>
-  a.region === b.region && a.itemId === b.itemId
+  a.region === b.region &&
+  a.itemId === b.itemId &&
+  a.ruleset === b.ruleset &&
+  a.faction === b.faction
+// an entry saved before houses stands for its item on every house
+const matches = (a: SavedItem, b: SavedItem) =>
+  a.region === b.region &&
+  a.itemId === b.itemId &&
+  (!a.ruleset ||
+    !b.ruleset ||
+    (a.ruleset === b.ruleset && a.faction === b.faction))
 
 function parse(raw: string | null, cap: number): SavedItem[] {
   let data: unknown
@@ -100,21 +113,21 @@ export const recentItems = listStore('recent-items', 3)
 export const favouriteItems = listStore('favourite-items', 500)
 
 export const isFavourite = (items: SavedItem[], item: SavedItem) =>
-  items.some((saved) => same(saved, item))
+  items.some((saved) => matches(saved, item))
 
 export function rememberRecent(item: SavedItem) {
   const current = recentItems.read()
   if (current[0] && same(current[0], item) && current[0].name === item.name) {
     return
   }
-  recentItems.write([item, ...current.filter((saved) => !same(saved, item))])
+  recentItems.write([item, ...current.filter((saved) => !matches(saved, item))])
 }
 
 export function toggleFavourite(item: SavedItem) {
   const current = favouriteItems.read()
   favouriteItems.write(
     isFavourite(current, item)
-      ? current.filter((saved) => !same(saved, item))
+      ? current.filter((saved) => !matches(saved, item))
       : [item, ...current],
   )
 }

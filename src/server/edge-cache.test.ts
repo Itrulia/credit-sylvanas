@@ -182,6 +182,38 @@ describe('cachedFetch', () => {
     expect(handler).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps what the pre-house 301s and the chooser read, and never caches a 301', async () => {
+    const cache = fakeCache()
+    const c = ctx()
+    const handler = vi.fn(
+      async (_req: Request) =>
+        new Response(null, {
+          status: 301,
+          headers: {
+            Location: '/eu/pvp/horde/items',
+            'Cache-Control': 'public',
+          },
+        }),
+    )
+    const url = 'https://site.test/eu/items?faction=horde&next=items&realm=pvp'
+    await cachedFetch(new Request(url), c, handler, v1, cache)
+    await Promise.all(c.pending)
+    expect(handler.mock.calls[0][0].url).toBe(url)
+    expect(cache.store.size).toBe(0)
+  })
+
+  it('drops realm and faction on house pages, where only the path names the house', async () => {
+    const handler = vi.fn(
+      async (_req: Request) =>
+        new Response('hi', { headers: { 'Cache-Control': 'public' } }),
+    )
+    const url = 'https://site.test/eu/pvp/alliance/items/12363?realm=normal&q=x'
+    await cachedFetch(new Request(url), ctx(), handler, v1, fakeCache())
+    expect(handler.mock.calls[0][0].url).toBe(
+      'https://site.test/eu/pvp/alliance/items/12363?q=x',
+    )
+  })
+
   it('leaves server fn URLs alone', async () => {
     const cache = fakeCache()
     const handler = vi.fn(

@@ -9,15 +9,14 @@ import {
   createRouter,
   stripSearchParams,
 } from '@tanstack/react-router'
-import { ITEMS_DEFAULTS, contextSearch, itemsSearch } from '#/lib/search'
+import { ITEMS_DEFAULTS, itemsSearch } from '#/lib/search'
 
-/** Renders `ui` on a memory router shaped like /$region/items, so Links resolve. */
-export function renderAtItems(ui: ReactNode, url = '/us/items') {
+/** Renders `ui` on a memory router shaped like a house's items page, so Links resolve. */
+export function renderAtItems(ui: ReactNode, url = '/us/pvp/horde/items') {
   const root = createRootRoute({ component: Outlet })
   const region = createRoute({
     getParentRoute: () => root,
-    path: '$region',
-    validateSearch: contextSearch,
+    path: '$region/$ruleset/$faction',
     component: Outlet,
   })
   const items = createRoute({

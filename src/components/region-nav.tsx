@@ -6,9 +6,8 @@ import { track } from '#/lib/analytics'
 import { cn } from '#/lib/utils'
 
 /**
- * Real links styled as a segmented control. Switching keeps the subpath and
- * search but drops realm/faction: $region retains them, so they must be
- * cleared explicitly (a key left out is retained).
+ * Real links styled as a segmented control. Switching changes only the
+ * region segment, so the house, the page and the search stay.
  */
 export function RegionNav({
   current,
@@ -25,11 +24,7 @@ export function RegionNav({
             <Link
               to="."
               params={(prev: Record<string, string>) => ({ ...prev, region })}
-              search={(prev: Record<string, unknown>) => ({
-                ...prev,
-                realm: undefined,
-                faction: undefined,
-              })}
+              search={(prev: Record<string, unknown>) => prev}
               onClick={() => {
                 if (region !== current) {
                   track('region_switch', { region })

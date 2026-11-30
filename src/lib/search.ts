@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { REGIONS } from '../config/regions.ts'
+import { RULESET_SLUGS } from '../config/realms.ts'
 
 // Every field with a default is `X.default(d).catch(d)`: `.catch()` alone keeps
 // the key required in <Link> and stops stripSearchParams from stripping it.
@@ -10,9 +11,23 @@ export type Faction = z.infer<typeof Faction>
 export const Ruleset = z.enum(['normal', 'pvp', 'rp', 'rp-pvp'])
 export type Ruleset = z.infer<typeof Ruleset>
 
-export const contextSearch = z.object({
+/** The ruleset segment of a house URL: TSM's slug, never the rp codes. */
+export const HouseRuleset = z.enum(RULESET_SLUGS)
+export type HouseRuleset = z.infer<typeof HouseRuleset>
+
+/** The query of pre-house URLs, read only by their 301 routes. */
+export const legacySearch = z.object({
   realm: z.string().optional().catch(undefined),
-  faction: Faction.optional().catch(undefined),
+  faction: z.string().optional().catch(undefined),
+})
+
+// '' is the market; the regex keeps next a page path, never a host or a scheme
+export const HousePage = z
+  .string()
+  .regex(/^(?:|items|items\/[1-9]\d{0,6}|heatmap)$/)
+export type HousePage = z.infer<typeof HousePage>
+export const chooserSearch = z.object({
+  next: HousePage.optional().catch(undefined),
 })
 
 export const HeatmapN = z.literal([10, 25, 50])

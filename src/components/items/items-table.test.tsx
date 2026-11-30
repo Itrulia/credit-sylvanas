@@ -82,7 +82,7 @@ it('renders the region columns with aria-sort and calls onSort', async () => {
   ).toBe('descending')
   expect(
     screen.getByRole('link', { name: 'Arcanite Bar' }).getAttribute('href'),
-  ).toBe('/us/items/12360')
+  ).toBe('/us/pvp/horde/items/12360')
   const outbound = screen.getByRole('link', {
     name: 'View Arcanite Bar on Wowhead (opens Wowhead)',
   })

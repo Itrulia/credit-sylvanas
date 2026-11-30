@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DISABLED_REGIONS, REGIONS } from '#/config/regions'
+import { HOUSE_FACTIONS, HOUSE_RULESETS } from '#/config/houses'
 import { realmsFor } from '#/config/realms'
 import { SITE_URL } from '#/lib/seo'
 
 const read = (path: string) => readFileSync(path, 'utf8')
 
-// route patterns from the generated tree, e.g. '/$region/items/$itemId'
+// route patterns from the generated tree, e.g. '/$region/$ruleset/$faction/items/$itemId'
 const ROUTES = [
   ...read('src/routeTree.gen.ts').matchAll(/fullPath: '([^']+)'/g),
 ].map(([, path]) => (path.length > 1 ? path.replace(/\/$/, '') : path))
@@ -20,7 +21,11 @@ function routeExists(pathname: string) {
       pattern.every((seg, i) =>
         seg === '$region'
           ? (REGIONS as readonly string[]).includes(parts[i])
-          : seg.startsWith('$') || seg === parts[i],
+          : seg === '$ruleset'
+            ? (HOUSE_RULESETS as readonly string[]).includes(parts[i])
+            : seg === '$faction'
+              ? (HOUSE_FACTIONS as readonly string[]).includes(parts[i])
+              : seg.startsWith('$') || seg === parts[i],
       )
     )
   })
@@ -74,7 +79,7 @@ describe('robots.txt and sitemap.xml', () => {
     expect(robots).not.toMatch(/^Disallow: \S/m)
   })
 
-  it('sitemap.xml lists the static pages and every region page, all real routes', () => {
+  it('sitemap.xml lists the static pages, every chooser and every house page, all real routes', () => {
     const locs = [
       ...read('public/sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g),
     ].map(([, loc]) => new URL(loc).pathname)
@@ -85,10 +90,15 @@ describe('robots.txt and sitemap.xml', () => {
       '/impressum',
       ...REGIONS.flatMap((r) => [
         `/${r}`,
-        `/${r}/items`,
-        `/${r}/heatmap`,
         // an empty realms page is noindex, so it joins the sitemap with its first realm
         ...(realmsFor(r).length > 0 ? [`/${r}/realms`] : []),
+        ...HOUSE_RULESETS.flatMap((ruleset) =>
+          HOUSE_FACTIONS.flatMap((faction) =>
+            ['', '/items', '/heatmap'].map(
+              (page) => `/${r}/${ruleset}/${faction}${page}`,
+            ),
+          ),
+        ),
       ]),
     ]
     expect(locs.sort()).toEqual(expected.sort())

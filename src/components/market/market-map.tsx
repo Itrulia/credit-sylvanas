@@ -145,8 +145,9 @@ export function MarketMap({ region, metric }: MarketMapProps) {
             return (
               <Link
                 key={r.id}
-                to="/$region/items/$itemId"
-                params={{ region, itemId: String(r.id) }}
+                from="/$region/$ruleset/$faction/"
+                to="./items/$itemId"
+                params={(prev) => ({ ...prev, itemId: String(r.id) })}
                 tabIndex={-1}
                 title={m.market_mapTileTitle({ name: label, change: signed })}
                 className={cn(

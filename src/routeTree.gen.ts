@@ -17,8 +17,13 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegionIndexRouteImport } from './routes/$region/index'
 import { Route as RegionHeatmapRouteImport } from './routes/$region/heatmap'
 import { Route as RegionRealmsRouteImport } from './routes/$region/realms'
+import { Route as RegionRulesetFactionRouteImport } from './routes/$region/$ruleset/$faction'
 import { Route as RegionItemsIndexRouteImport } from './routes/$region/items/index'
 import { Route as RegionItemsItemIdRouteImport } from './routes/$region/items/$itemId'
+import { Route as RegionRulesetFactionIndexRouteImport } from './routes/$region/$ruleset/$faction/index'
+import { Route as RegionRulesetFactionHeatmapRouteImport } from './routes/$region/$ruleset/$faction/heatmap'
+import { Route as RegionRulesetFactionItemsIndexRouteImport } from './routes/$region/$ruleset/$faction/items/index'
+import { Route as RegionRulesetFactionItemsItemIdRouteImport } from './routes/$region/$ruleset/$faction/items/$itemId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -60,6 +65,11 @@ const RegionRealmsRoute = RegionRealmsRouteImport.update({
   path: '/realms',
   getParentRoute: () => RegionRoute,
 } as any)
+const RegionRulesetFactionRoute = RegionRulesetFactionRouteImport.update({
+  id: '/$ruleset/$faction',
+  path: '/$ruleset/$faction',
+  getParentRoute: () => RegionRoute,
+} as any)
 const RegionItemsIndexRoute = RegionItemsIndexRouteImport.update({
   id: '/items/',
   path: '/items/',
@@ -70,6 +80,30 @@ const RegionItemsItemIdRoute = RegionItemsItemIdRouteImport.update({
   path: '/items/$itemId',
   getParentRoute: () => RegionRoute,
 } as any)
+const RegionRulesetFactionIndexRoute =
+  RegionRulesetFactionIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => RegionRulesetFactionRoute,
+  } as any)
+const RegionRulesetFactionHeatmapRoute =
+  RegionRulesetFactionHeatmapRouteImport.update({
+    id: '/heatmap',
+    path: '/heatmap',
+    getParentRoute: () => RegionRulesetFactionRoute,
+  } as any)
+const RegionRulesetFactionItemsIndexRoute =
+  RegionRulesetFactionItemsIndexRouteImport.update({
+    id: '/items/',
+    path: '/items/',
+    getParentRoute: () => RegionRulesetFactionRoute,
+  } as any)
+const RegionRulesetFactionItemsItemIdRoute =
+  RegionRulesetFactionItemsItemIdRouteImport.update({
+    id: '/items/$itemId',
+    path: '/items/$itemId',
+    getParentRoute: () => RegionRulesetFactionRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -80,8 +114,13 @@ export interface FileRoutesByFullPath {
   '/$region/heatmap': typeof RegionHeatmapRoute
   '/$region/realms': typeof RegionRealmsRoute
   '/$region/': typeof RegionIndexRoute
+  '/$region/$ruleset/$faction': typeof RegionRulesetFactionRouteWithChildren
   '/$region/items/$itemId': typeof RegionItemsItemIdRoute
   '/$region/items/': typeof RegionItemsIndexRoute
+  '/$region/$ruleset/$faction/heatmap': typeof RegionRulesetFactionHeatmapRoute
+  '/$region/$ruleset/$faction/': typeof RegionRulesetFactionIndexRoute
+  '/$region/$ruleset/$faction/items/$itemId': typeof RegionRulesetFactionItemsItemIdRoute
+  '/$region/$ruleset/$faction/items/': typeof RegionRulesetFactionItemsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -93,6 +132,10 @@ export interface FileRoutesByTo {
   '/$region': typeof RegionIndexRoute
   '/$region/items/$itemId': typeof RegionItemsItemIdRoute
   '/$region/items': typeof RegionItemsIndexRoute
+  '/$region/$ruleset/$faction/heatmap': typeof RegionRulesetFactionHeatmapRoute
+  '/$region/$ruleset/$faction': typeof RegionRulesetFactionIndexRoute
+  '/$region/$ruleset/$faction/items/$itemId': typeof RegionRulesetFactionItemsItemIdRoute
+  '/$region/$ruleset/$faction/items': typeof RegionRulesetFactionItemsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -104,8 +147,13 @@ export interface FileRoutesById {
   '/$region/heatmap': typeof RegionHeatmapRoute
   '/$region/realms': typeof RegionRealmsRoute
   '/$region/': typeof RegionIndexRoute
+  '/$region/$ruleset/$faction': typeof RegionRulesetFactionRouteWithChildren
   '/$region/items/$itemId': typeof RegionItemsItemIdRoute
   '/$region/items/': typeof RegionItemsIndexRoute
+  '/$region/$ruleset/$faction/heatmap': typeof RegionRulesetFactionHeatmapRoute
+  '/$region/$ruleset/$faction/': typeof RegionRulesetFactionIndexRoute
+  '/$region/$ruleset/$faction/items/$itemId': typeof RegionRulesetFactionItemsItemIdRoute
+  '/$region/$ruleset/$faction/items/': typeof RegionRulesetFactionItemsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -118,8 +166,13 @@ export interface FileRouteTypes {
     | '/$region/heatmap'
     | '/$region/realms'
     | '/$region/'
+    | '/$region/$ruleset/$faction'
     | '/$region/items/$itemId'
     | '/$region/items/'
+    | '/$region/$ruleset/$faction/heatmap'
+    | '/$region/$ruleset/$faction/'
+    | '/$region/$ruleset/$faction/items/$itemId'
+    | '/$region/$ruleset/$faction/items/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -131,6 +184,10 @@ export interface FileRouteTypes {
     | '/$region'
     | '/$region/items/$itemId'
     | '/$region/items'
+    | '/$region/$ruleset/$faction/heatmap'
+    | '/$region/$ruleset/$faction'
+    | '/$region/$ruleset/$faction/items/$itemId'
+    | '/$region/$ruleset/$faction/items'
   id:
     | '__root__'
     | '/'
@@ -141,8 +198,13 @@ export interface FileRouteTypes {
     | '/$region/heatmap'
     | '/$region/realms'
     | '/$region/'
+    | '/$region/$ruleset/$faction'
     | '/$region/items/$itemId'
     | '/$region/items/'
+    | '/$region/$ruleset/$faction/heatmap'
+    | '/$region/$ruleset/$faction/'
+    | '/$region/$ruleset/$faction/items/$itemId'
+    | '/$region/$ruleset/$faction/items/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -211,6 +273,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RegionRealmsRouteImport
       parentRoute: typeof RegionRoute
     }
+    '/$region/$ruleset/$faction': {
+      id: '/$region/$ruleset/$faction'
+      path: '/$ruleset/$faction'
+      fullPath: '/$region/$ruleset/$faction'
+      preLoaderRoute: typeof RegionRulesetFactionRouteImport
+      parentRoute: typeof RegionRoute
+    }
     '/$region/items/': {
       id: '/$region/items/'
       path: '/items'
@@ -225,13 +294,59 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RegionItemsItemIdRouteImport
       parentRoute: typeof RegionRoute
     }
+    '/$region/$ruleset/$faction/': {
+      id: '/$region/$ruleset/$faction/'
+      path: '/'
+      fullPath: '/$region/$ruleset/$faction/'
+      preLoaderRoute: typeof RegionRulesetFactionIndexRouteImport
+      parentRoute: typeof RegionRulesetFactionRoute
+    }
+    '/$region/$ruleset/$faction/heatmap': {
+      id: '/$region/$ruleset/$faction/heatmap'
+      path: '/heatmap'
+      fullPath: '/$region/$ruleset/$faction/heatmap'
+      preLoaderRoute: typeof RegionRulesetFactionHeatmapRouteImport
+      parentRoute: typeof RegionRulesetFactionRoute
+    }
+    '/$region/$ruleset/$faction/items/': {
+      id: '/$region/$ruleset/$faction/items/'
+      path: '/items'
+      fullPath: '/$region/$ruleset/$faction/items/'
+      preLoaderRoute: typeof RegionRulesetFactionItemsIndexRouteImport
+      parentRoute: typeof RegionRulesetFactionRoute
+    }
+    '/$region/$ruleset/$faction/items/$itemId': {
+      id: '/$region/$ruleset/$faction/items/$itemId'
+      path: '/items/$itemId'
+      fullPath: '/$region/$ruleset/$faction/items/$itemId'
+      preLoaderRoute: typeof RegionRulesetFactionItemsItemIdRouteImport
+      parentRoute: typeof RegionRulesetFactionRoute
+    }
   }
 }
+
+interface RegionRulesetFactionRouteChildren {
+  RegionRulesetFactionHeatmapRoute: typeof RegionRulesetFactionHeatmapRoute
+  RegionRulesetFactionIndexRoute: typeof RegionRulesetFactionIndexRoute
+  RegionRulesetFactionItemsItemIdRoute: typeof RegionRulesetFactionItemsItemIdRoute
+  RegionRulesetFactionItemsIndexRoute: typeof RegionRulesetFactionItemsIndexRoute
+}
+
+const RegionRulesetFactionRouteChildren: RegionRulesetFactionRouteChildren = {
+  RegionRulesetFactionHeatmapRoute: RegionRulesetFactionHeatmapRoute,
+  RegionRulesetFactionIndexRoute: RegionRulesetFactionIndexRoute,
+  RegionRulesetFactionItemsItemIdRoute: RegionRulesetFactionItemsItemIdRoute,
+  RegionRulesetFactionItemsIndexRoute: RegionRulesetFactionItemsIndexRoute,
+}
+
+const RegionRulesetFactionRouteWithChildren =
+  RegionRulesetFactionRoute._addFileChildren(RegionRulesetFactionRouteChildren)
 
 interface RegionRouteChildren {
   RegionHeatmapRoute: typeof RegionHeatmapRoute
   RegionRealmsRoute: typeof RegionRealmsRoute
   RegionIndexRoute: typeof RegionIndexRoute
+  RegionRulesetFactionRoute: typeof RegionRulesetFactionRouteWithChildren
   RegionItemsItemIdRoute: typeof RegionItemsItemIdRoute
   RegionItemsIndexRoute: typeof RegionItemsIndexRoute
 }
@@ -240,6 +355,7 @@ const RegionRouteChildren: RegionRouteChildren = {
   RegionHeatmapRoute: RegionHeatmapRoute,
   RegionRealmsRoute: RegionRealmsRoute,
   RegionIndexRoute: RegionIndexRoute,
+  RegionRulesetFactionRoute: RegionRulesetFactionRouteWithChildren,
   RegionItemsItemIdRoute: RegionItemsItemIdRoute,
   RegionItemsIndexRoute: RegionItemsIndexRoute,
 }

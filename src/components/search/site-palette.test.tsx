@@ -21,7 +21,6 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
-  retainSearchParams,
   stripSearchParams,
 } from '@tanstack/react-router'
 import { HotkeyManager } from '@tanstack/react-hotkeys'
@@ -29,7 +28,7 @@ import { CommandPaletteTrigger } from '#/components/command-palette/command-pale
 import {
   ITEMS_DEFAULTS,
   ITEM_DEFAULTS,
-  contextSearch,
+  chooserSearch,
   itemSearch,
   itemsSearch,
 } from '#/lib/search'
@@ -68,22 +67,36 @@ function setup(url: string) {
   const region = createRoute({
     getParentRoute: () => root,
     path: '$region',
-    validateSearch: contextSearch,
-    search: { middlewares: [retainSearchParams(['realm', 'faction'])] },
+    component: Outlet,
+  })
+  const chooser = createRoute({
+    getParentRoute: () => region,
+    path: '/',
+    validateSearch: chooserSearch,
+    component: () => null,
+  })
+  const realms = createRoute({
+    getParentRoute: () => region,
+    path: 'realms',
+    component: () => null,
+  })
+  const house = createRoute({
+    getParentRoute: () => region,
+    path: '$ruleset/$faction',
     component: Outlet,
   })
   const child = (path: string) =>
-    createRoute({ getParentRoute: () => region, path, component: () => null })
+    createRoute({ getParentRoute: () => house, path, component: () => null })
   // same search handling as the real routes
   const items = createRoute({
-    getParentRoute: () => region,
+    getParentRoute: () => house,
     path: 'items',
     validateSearch: itemsSearch,
     search: { middlewares: [stripSearchParams(ITEMS_DEFAULTS)] },
     component: () => null,
   })
   const item = createRoute({
-    getParentRoute: () => region,
+    getParentRoute: () => house,
     path: 'items/$itemId',
     validateSearch: itemSearch,
     search: { middlewares: [stripSearchParams(ITEM_DEFAULTS)] },
@@ -94,11 +107,9 @@ function setup(url: string) {
       page('/'),
       page('about'),
       region.addChildren([
-        child('/'),
-        items,
-        item,
-        child('heatmap'),
-        child('realms'),
+        chooser,
+        realms,
+        house.addChildren([child('/'), items, item, child('heatmap')]),
       ]),
     ]),
     history: createMemoryHistory({ initialEntries: [url] }),
@@ -116,6 +127,13 @@ function setup(url: string) {
 
 const location = (router: ReturnType<typeof setup>) =>
   router.state.location.pathname + router.state.location.searchStr
+
+// a saved item on a house, as the item page stores it
+const h = <T extends object>(item: T, faction = 'horde') => ({
+  ...item,
+  ruleset: 'pvp',
+  faction,
+})
 
 async function openPalette() {
   fireEvent.click(
@@ -140,10 +158,12 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   HotkeyManager.resetInstance()
+  // the remembered house would steer the next test
+  localStorage.clear()
 })
 
 describe('site commands', () => {
-  it('lists Navigate, Region and Realm groups', async () => {
+  it('lists Navigate, Region and Auction house groups', async () => {
     setup('/us')
     await openPalette()
     const groups = screen
@@ -153,40 +173,55 @@ describe('site commands', () => {
           document.getElementById(g.getAttribute('aria-labelledby')!)
             ?.textContent,
       )
-    expect(groups).toEqual(['Navigate', 'Region', 'Realm'])
+    expect(groups).toEqual(['Navigate', 'Region', 'Auction house'])
     expect(screen.getByRole('option', { name: /^realms$/i })).toBeTruthy()
     expect(screen.getByRole('option', { name: 'About' })).toBeTruthy()
   })
 
-  it('navigates to a page in the current region', async () => {
-    const router = setup('/eu')
+  it('navigates to a page in the current house', async () => {
+    const router = setup('/eu/pvp/horde')
     await openPalette()
     type('heatmaps')
     press('Enter')
-    await waitFor(() => expect(location(router)).toBe('/eu/heatmap'))
+    await waitFor(() => expect(location(router)).toBe('/eu/pvp/horde/heatmap'))
   })
 
-  it('switches region keeping the page and its search, dropping realm and faction', async () => {
-    const router = setup('/us/items?q=bar&realm=x&faction=horde')
+  it('goes through the chooser when no house is known', async () => {
+    const router = setup('/eu/realms')
+    await openPalette()
+    type('heatmaps')
+    press('Enter')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/eu'))
+    expect(router.state.location.search).toEqual({ next: 'heatmap' })
+  })
+
+  it('switches region keeping the house, the page and its search', async () => {
+    const router = setup('/us/pvp/horde/items?q=bar')
     await openPalette()
     type('switch to eu')
     press('Enter')
     await waitFor(() =>
-      expect(router.state.location.pathname).toBe('/eu/items'),
+      expect(location(router)).toBe('/eu/pvp/horde/items?q=bar'),
     )
-    expect(router.state.location.search).toEqual(
-      expect.objectContaining({ q: 'bar' }),
-    )
-    expect(router.state.location.searchStr).not.toMatch(/realm|faction/)
   })
 
   it('keeps the item when switching region on item detail', async () => {
-    const router = setup('/us/items/12360?mvRange=7d')
+    const router = setup('/us/pvp/horde/items/12360?mvRange=7d')
     await openPalette()
     type('switch to eu')
     press('Enter')
     await waitFor(() =>
-      expect(location(router)).toBe('/eu/items/12360?mvRange=7d'),
+      expect(location(router)).toBe('/eu/pvp/horde/items/12360?mvRange=7d'),
+    )
+  })
+
+  it('switches house keeping the region, the page and its search', async () => {
+    const router = setup('/us/pvp/horde/items?q=bar')
+    await openPalette()
+    type('roleplay alliance')
+    press('Enter')
+    await waitFor(() =>
+      expect(location(router)).toBe('/us/roleplay/alliance/items?q=bar'),
     )
   })
 
@@ -216,7 +251,7 @@ describe('site commands', () => {
 describe('item search group', () => {
   it('sends one request per settled query and navigates to the item on Enter', async () => {
     search.mockResolvedValue([ARCANITE])
-    const router = setup('/eu')
+    const router = setup('/eu/pvp/horde')
     await openPalette()
     type('a')
     type('ar')
@@ -229,7 +264,9 @@ describe('item search group', () => {
     press('End')
     expect(selected()).toMatch(/Arcanite Bar/)
     press('Enter')
-    await waitFor(() => expect(location(router)).toBe('/eu/items/12360'))
+    await waitFor(() =>
+      expect(location(router)).toBe('/eu/pvp/horde/items/12360'),
+    )
   })
 
   it('shows price and sold per day on each row', async () => {
@@ -274,14 +311,16 @@ describe('item search group', () => {
 
   it('offers the items page when nothing matches', async () => {
     search.mockResolvedValue([])
-    const router = setup('/us')
+    const router = setup('/us/pvp/horde')
     await openPalette()
     type('zzzz')
     await screen.findByText(/No item matches "zzzz" in NA/)
     press('End')
     expect(selected()).toMatch(/Search all items/)
     press('Enter')
-    await waitFor(() => expect(location(router)).toBe('/us/items?q=zzzz'))
+    await waitFor(() =>
+      expect(location(router)).toBe('/us/pvp/horde/items?q=zzzz'),
+    )
   })
 
   it('reports a failed search inside the group only', async () => {
@@ -310,23 +349,41 @@ describe('saved items', () => {
     localStorage.setItem(
       'recent-items',
       JSON.stringify([
-        { region: 'eu', itemId: 12360, name: 'Arcanite Bar' },
+        {
+          region: 'eu',
+          ruleset: 'pvp',
+          faction: 'horde',
+          itemId: 12360,
+          name: 'Arcanite Bar',
+        },
+        // saved before houses: opens through the chooser
         { region: 'us', itemId: 2, name: '' },
       ]),
     )
     const router = setup('/us')
     await openPalette()
-    expect(groupLabels()).toEqual(['Recent', 'Navigate', 'Region', 'Realm'])
-    expect(screen.getByRole('option', { name: /Item #2/ })).toBeTruthy()
+    expect(groupLabels()).toEqual([
+      'Recent',
+      'Navigate',
+      'Region',
+      'Auction house',
+    ])
+    expect(
+      within(screen.getByRole('option', { name: /Item #2/ }))
+        .getByRole('link')
+        .getAttribute('href'),
+    ).toBe('/us?next=items%2F2')
     expect(selected()).toMatch(/Arcanite Bar/)
     // an item link, so Wowhead puts the item's icon in front of the name
     const link = within(
       screen.getByRole('option', { name: /Arcanite Bar/ }),
     ).getByRole('link', { name: 'Arcanite Bar' })
-    expect(link.getAttribute('href')).toBe('/eu/items/12360')
+    expect(link.getAttribute('href')).toBe('/eu/pvp/horde/items/12360')
     expect(link.getAttribute('data-wowhead')).toBe('item=12360&domain=forever')
     press('Enter')
-    await waitFor(() => expect(location(router)).toBe('/eu/items/12360'))
+    await waitFor(() =>
+      expect(location(router)).toBe('/eu/pvp/horde/items/12360'),
+    )
   })
 
   it('hides Recent once the visitor types', async () => {
@@ -345,23 +402,27 @@ describe('saved items', () => {
     localStorage.setItem(
       'recent-items',
       JSON.stringify([
-        { region: 'eu', itemId: 12360, name: 'Arcanite Bar' },
-        { region: 'us', itemId: 12360, name: 'Arcanite Bar US' },
+        h({ region: 'eu', itemId: 12360, name: 'Arcanite Bar' }),
+        h(
+          { region: 'eu', itemId: 12360, name: 'Arcanite Bar Alliance' },
+          'alliance',
+        ),
+        h({ region: 'us', itemId: 12360, name: 'Arcanite Bar US' }),
       ]),
     )
-    setup('/eu/items/12360')
+    setup('/eu/pvp/horde/items/12360')
     await openPalette()
     expect(
       screen.getAllByRole('option', { name: /Arcanite Bar/ }),
-    ).toHaveLength(1)
-    expect(selected()).toMatch(/Arcanite Bar US/)
+    ).toHaveLength(2)
+    expect(selected()).toMatch(/Arcanite Bar Alliance/)
   })
 })
 
 describe('favourites', () => {
   const FAVOURITES = JSON.stringify([
-    { region: 'eu', itemId: 12360, name: 'Arcanite Bar' },
-    { region: 'us', itemId: 7076, name: 'Essence of Earth' },
+    h({ region: 'eu', itemId: 12360, name: 'Arcanite Bar' }),
+    h({ region: 'us', itemId: 7076, name: 'Essence of Earth' }),
   ])
 
   afterEach(() => localStorage.clear())
@@ -386,7 +447,7 @@ describe('favourites', () => {
       'Favourites',
       'Navigate',
       'Region',
-      'Realm',
+      'Auction house',
     ])
   })
 
@@ -400,7 +461,9 @@ describe('favourites', () => {
     expect(screen.queryByRole('option', { name: /Arcanite Bar/ })).toBeNull()
     type('arcanit')
     press('Enter')
-    await waitFor(() => expect(location(router)).toBe('/eu/items/12360'))
+    await waitFor(() =>
+      expect(location(router)).toBe('/eu/pvp/horde/items/12360'),
+    )
   })
 
   it('shows five favourites not already in Recent while empty, and searches them all', async () => {

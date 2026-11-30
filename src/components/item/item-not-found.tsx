@@ -35,7 +35,12 @@ export function ItemNotFound({ region, value, result }: ItemNotFoundProps) {
           <p>{m.item_unknownBody()}</p>
           <p className="flex flex-wrap gap-3">
             <WowheadLink id={id} />
-            <Link to="/$region/items" params={{ region }} className="underline">
+            <Link
+              from="/$region/$ruleset/$faction/items/$itemId"
+              to="/$region/$ruleset/$faction/items"
+              params={(prev) => ({ ...prev, region })}
+              className="underline"
+            >
               {m.item_searchItemsLink()}
             </Link>
           </p>
@@ -65,8 +70,13 @@ export function ItemNotFound({ region, value, result }: ItemNotFoundProps) {
               <span key={r.region}>
                 {i > 0 && m.item_elsewhereListSeparator()}
                 <Link
-                  to="/$region/items/$itemId"
-                  params={{ region: r.region, itemId: String(item.id) }}
+                  from="/$region/$ruleset/$faction/items/$itemId"
+                  to="/$region/$ruleset/$faction/items/$itemId"
+                  params={(prev) => ({
+                    ...prev,
+                    region: r.region,
+                    itemId: String(item.id),
+                  })}
                   className="underline"
                 >
                   {REGION_INFO[r.region].name}

@@ -212,6 +212,18 @@ houses in one invocation, or a zod-parsed copy of one, can run out of memory.
 Load-bearing: `max_batch_size: 1` and the hand-written checks. Pinned by
 `scripts/wrangler-config.test.ts`; nothing guards the memory itself.
 
+### The edge cache keeps `realm`, `faction` and `next`
+
+`canonicalRequest` in `src/server/edge-cache.ts` drops every query param no
+route schema knows before render. The pre-house URLs (`/eu/items?realm=pvp&faction=horde`)
+are answered by 301 routes that read `realm` and `faction` from the query, so
+`legacySearch` stays in `KNOWN_PARAMS` even though no page uses them, and
+`chooserSearch` keeps `?next=`. Without them every old house link would 301
+to the chooser instead of its house (checked with curl on dev, 2026-11-30).
+
+Load-bearing: `legacySearch` and `chooserSearch` in `KNOWN_PARAMS`. Pinned by
+`src/server/edge-cache.test.ts`.
+
 ## Adding an entry
 
 ```markdown

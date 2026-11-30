@@ -140,7 +140,7 @@ export function HottestTable({
   rows,
   showChange,
 }: HottestTableProps) {
-  const navigate = useNavigate({ from: '/$region/' })
+  const navigate = useNavigate({ from: '/$region/$ruleset/$faction/' })
   const name = REGION_INFO[region].name
   return (
     <Tabs
@@ -185,8 +185,8 @@ export function HottestTable({
           />
         )}
         <Link
-          to="/$region/items"
-          params={{ region }}
+          from="/$region/$ruleset/$faction/"
+          to="./items"
           search={{ sort: hot === 'gold' ? 'goldPerDay' : 'soldPerDay' }}
           className="inline-flex min-h-6 items-center gap-1 text-sm font-medium underline pointer-coarse:min-h-11"
         >

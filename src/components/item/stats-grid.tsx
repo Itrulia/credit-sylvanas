@@ -13,7 +13,7 @@ import { HeatmapCard } from './dot-heatmap'
 import { RegionCompareCard } from './region-compare-card'
 import { ValueQuantityCard } from './value-quantity-card'
 
-const FROM = '/$region/items/$itemId'
+const FROM = '/$region/$ruleset/$faction/items/$itemId'
 type Card = 'mv' | 'cmp' | 'heat' | 'sales'
 const CARDS = [
   m.item_valueTitle(),

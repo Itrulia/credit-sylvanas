@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AUCTION_HOUSES, findHouse } from './auction-houses.ts'
+import { AUCTION_HOUSES, findHouse, houseIdFor } from './auction-houses.ts'
 
 describe('AUCTION_HOUSES', () => {
   it('maps each house to its ruleset realm and skips Blackwater and set 3', () => {
@@ -17,5 +17,12 @@ describe('AUCTION_HOUSES', () => {
     })
     expect(findHouse(116)).toBeUndefined()
     expect(findHouse(112)).toBeUndefined()
+  })
+})
+
+describe('houseIdFor', () => {
+  it('finds the Blizzard house for a ruleset and faction', () => {
+    expect(houseIdFor('normal', 'horde')).toBe(114)
+    expect(houseIdFor('roleplay', 'alliance')).toBe(119)
   })
 })

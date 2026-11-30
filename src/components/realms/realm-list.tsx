@@ -88,9 +88,8 @@ export function RealmList({ region, realms, ruleset }: RealmListProps) {
             {FACTIONS.map((faction) => (
               <Link
                 key={faction.id}
-                to="/$region"
-                params={{ region }}
-                search={{ realm: realm.slug, faction: faction.id }}
+                to="/$region/$ruleset/$faction"
+                params={{ region, ruleset: realm.slug, faction: faction.id }}
                 aria-label={m.realms_factionLinkLabel({
                   realm: realm.name,
                   faction: faction.label,

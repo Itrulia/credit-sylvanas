@@ -2,6 +2,15 @@ import type { RegionCode } from './regions.ts'
 
 export type Ruleset = 'normal' | 'pvp' | 'rp' | 'rp-pvp'
 
+/** TSM's ruleset file names, also the ruleset segment of house URLs. */
+export const RULESET_SLUGS = [
+  'pvp',
+  'normal',
+  'roleplay',
+  'roleplay-pvp',
+] as const
+export type RulesetSlug = (typeof RULESET_SLUGS)[number]
+
 export interface RealmConfig {
   region: RegionCode
   slug: string

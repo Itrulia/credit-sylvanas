@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  contextSearch,
+  HouseRuleset,
+  chooserSearch,
   heatmapSearch,
   itemSearch,
   itemsSearch,
@@ -29,11 +30,23 @@ describe('search schemas', () => {
     expect(itemSearch.parse({ mvRange: '7d' }).mvRange).toBe('7d')
   })
 
-  it('context drops a bad faction but keeps the realm string', () => {
-    expect(contextSearch.parse({ realm: 'x', faction: 'orc' })).toEqual({
-      realm: 'x',
-      faction: undefined,
+  it('chooser ignores a next that is not a house page', () => {
+    expect(chooserSearch.parse({ next: 'items/12360' })).toEqual({
+      next: 'items/12360',
     })
+    expect(chooserSearch.parse({ next: '//evil.example' })).toEqual({
+      next: undefined,
+    })
+    expect(chooserSearch.parse({ next: 12 })).toEqual({ next: undefined })
+  })
+
+  it('house rulesets are the TSM slugs, not the rp codes', () => {
+    expect(HouseRuleset.options).toEqual([
+      'pvp',
+      'normal',
+      'roleplay',
+      'roleplay-pvp',
+    ])
   })
 
   it('market and items fall back', () => {

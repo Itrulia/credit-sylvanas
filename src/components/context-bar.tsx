@@ -1,113 +1,80 @@
 import { Link } from '@tanstack/react-router'
-import { REGION_INFO } from '#/config/regions'
-import { findRealm, realmsFor } from '#/config/realms'
+import {
+  FACTION_LABEL,
+  HOUSE_FACTIONS,
+  HOUSE_RULESETS,
+  RULESET_LABEL,
+} from '#/config/houses'
 import { m } from '#/paraglide/messages.js'
-import type { Faction, Region } from '#/lib/search'
+import type { Faction, HouseRuleset } from '#/lib/search'
 import { cn } from '#/lib/utils'
 import { Freshness } from './freshness'
-import { Icon } from './icon'
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 
 export interface ContextBarProps {
-  region: Region
-  realm?: string
-  faction?: Faction
+  ruleset: HouseRuleset
+  faction: Faction
   updatedAt: number | null
   fetchedAt: number | null
 }
 
-const FACTIONS: Faction[] = ['alliance', 'horde']
-const FACTION_LABEL = {
-  alliance: m.shell_factionAlliance,
-  horde: m.shell_factionHorde,
-}
+const segment = 'flex flex-wrap rounded-md border border-input p-0.5'
+const option = (current: boolean) =>
+  cn(
+    'inline-flex h-7 items-center rounded-sm px-2 text-xs font-semibold pointer-coarse:h-10',
+    current ? 'bg-accent' : 'text-muted-foreground hover:text-foreground',
+  )
 
-/** Realm button, faction toggle (realm set only) and the freshness stamp. */
+/**
+ * House switcher (ruleset and faction) and the freshness stamp. The links
+ * change one path segment, so the page and its search stay.
+ */
 export function ContextBar({
-  region,
-  realm,
+  ruleset,
   faction,
   updatedAt,
   fetchedAt,
 }: ContextBarProps) {
-  const realms = realmsFor(region)
-  const selected = realm ? findRealm(region, realm) : undefined
   return (
     <div className="border-b bg-card">
       <div className="page-wrap flex min-h-10 flex-wrap items-center gap-3 py-1">
-        <Popover>
-          <PopoverTrigger className="inline-flex h-8 items-center gap-1 rounded-md border border-input px-2 text-sm pointer-coarse:h-11">
-            {selected
-              ? m.shell_realmSelected({ name: selected.name })
-              : m.shell_realmAll()}
-            <Icon name="expand_more" />
-          </PopoverTrigger>
-          <PopoverContent className="max-w-sm text-sm">
-            {realms.length === 0 ? (
-              <div className="space-y-2">
-                <p className="font-semibold">{m.shell_realmNoneTitle()}</p>
-                <p>
-                  {m.shell_realmNoneBody({ region: REGION_INFO[region].name })}
-                </p>
-              </div>
-            ) : (
-              <ul className="space-y-1">
-                <li>
-                  <Link
-                    to="."
-                    search={(prev: Record<string, unknown>) => ({
-                      ...prev,
-                      realm: undefined,
-                      faction: undefined,
-                    })}
-                    className="underline"
-                  >
-                    {m.shell_realmAll()}
-                  </Link>
-                </li>
-                {realms.map((r) => (
-                  <li key={r.slug}>
-                    <Link
-                      to="."
-                      search={(prev: Record<string, unknown>) => ({
-                        ...prev,
-                        realm: r.slug,
-                        faction: faction ?? 'alliance',
-                      })}
-                      className="underline"
-                    >
-                      {r.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </PopoverContent>
-        </Popover>
-        {selected && (
-          <nav
-            aria-label={m.shell_factionLabel()}
-            className="flex rounded-md border border-input p-0.5"
-          >
-            {FACTIONS.map((f) => (
-              <Link
-                key={f}
-                to="."
-                search={(prev: Record<string, unknown>) => ({
-                  ...prev,
-                  faction: f,
-                })}
-                aria-current={f === faction ? 'true' : undefined}
-                className={cn(
-                  'rounded-sm px-2 py-1 text-xs font-semibold capitalize',
-                  f === faction ? 'bg-accent' : 'text-muted-foreground',
-                )}
-              >
-                {FACTION_LABEL[f]()}
-              </Link>
+        <nav aria-label={m.realms_rulesetLabel()}>
+          <ul className={segment}>
+            {HOUSE_RULESETS.map((r) => (
+              <li key={r}>
+                <Link
+                  to="."
+                  params={(prev: Record<string, string>) => ({
+                    ...prev,
+                    ruleset: r,
+                  })}
+                  search={(prev: Record<string, unknown>) => prev}
+                  className={option(r === ruleset)}
+                >
+                  {RULESET_LABEL[r]()}
+                </Link>
+              </li>
             ))}
-          </nav>
-        )}
+          </ul>
+        </nav>
+        <nav aria-label={m.shell_factionLabel()}>
+          <ul className={segment}>
+            {HOUSE_FACTIONS.map((f) => (
+              <li key={f}>
+                <Link
+                  to="."
+                  params={(prev: Record<string, string>) => ({
+                    ...prev,
+                    faction: f,
+                  })}
+                  search={(prev: Record<string, unknown>) => prev}
+                  className={option(f === faction)}
+                >
+                  {FACTION_LABEL[f]()}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
         <Freshness
           updatedAt={updatedAt}
           fetchedAt={fetchedAt}

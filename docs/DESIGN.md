@@ -1491,3 +1491,41 @@ Acceptance: on a seeded 1-snapshot DB, the SSR HTML of `/us/heatmap` contains th
 ### Interfaces frozen at WP0 merge
 
 `src/lib/search.ts` schemas (including `heatmapSearch`, `itemSearch`, `StatRange`, `MoverBy`), `src/server/types.ts` row types (including the heatmap types, `MoverRow` and `ItemHistory`), server fn signatures (§2, including `getImportLog`), the `runIngest`/`runScheduled` signatures (with the `R2Bucket` argument), the R2 key layout, the `queryOptions` factory names and keys, the command palette `Command` type and provider props, `Money`/`Delta` (including `vsMedian` and `compact`)/`DataTable`/`ChartFigure` (including `clientOnly`)/`StatePanel`/`DivergingLegend`/`Icon`/`ItemLink` props, `ICON_NAMES`, the token names in `styles.css` (including `--region-*` and `--font-display`), the D1 schema in `migrations/0001_init.sql`, and the cron constants. A package that needs a new icon asks WP0 to add the name. Changing one requires a foundation PR that every package rebases on.
+
+## 12. Per-house rebuild (decided 2026-11-30)
+
+Every page becomes specific to one auction house: region, ruleset and faction. This section overrides §2, §5 and §6 wherever they assume region-wide data. Forever has one house per ruleset and faction (`src/config/auction-houses.ts`, `src/config/realms.ts`).
+
+### Decisions
+
+- **URLs:** `/{region}/{ruleset}/{faction}/...`, for example `/eu/pvp/alliance/items/12363`. The ruleset segment is the TSM slug (`pvp`, `normal`, `roleplay`, `roleplay-pvp`), never the `rp`/`rp-pvp` code: `RealmConfig.ruleset` goes, and labels key on the slug. Unknown segments throw `notFound()`, never a 307.
+- **Remembering:** region, ruleset and faction live in localStorage (one store replacing `last-region.ts`). They never feed SSR, canonical URLs or the prerendered `/`.
+- **Entry points:** `/` and `/{region}` render a ruleset and faction chooser on the server. On the client, a remembered house sends the visitor straight on. The response is the same for every viewer, so the edge cache stays valid.
+- **Old URLs:** `/{region}/...` paths without a house, including `?realm=&faction=`, redirect with 301 to the house in the query when one is given, and otherwise to the chooser with the target path kept, so the choice lands on the page the link meant.
+- **Sales stats stay, labelled region-wide:** sold per day, sale rate and average sale price exist only in TSM's region file. They keep coming from `region_snapshots` and every place that shows them says it covers all rulesets of the region. Everything else is per house.
+- **Per-house sources:** TSM ruleset files (`realm_snapshots`, one scan per UTC day in D1, every scan archived in R2) give market value, historical and recent price. Blizzard (`ah_items` live, `ah_daily` daily) gives lowest buyout and quantity listed. History starts 2026-11-30 (Blizzard) and 2026-12-01 (TSM), so every chart and heatmap needs an honest "history starts on …" state.
+- **Data present:** a house page answers 503 only when the house has neither a ruleset scan nor an auction snapshot.
+- **Saved items** (Recent, Favourites) gain the house. Old entries without one keep working through the chooser.
+
+### Metric map
+
+| Today (region) | Per house |
+|---|---|
+| Market value, historical | `realm_snapshots.market_value`, `historical` (TSM, daily) |
+| Recent value | `realm_snapshots.recent` |
+| Lowest buyout, quantity | `ah_items` (live), `ah_daily` (history) |
+| Sold per day, sale rate, avg sale price | unchanged from `region_snapshots`, labelled region-wide |
+| Gold volume (mv × sold/day) | mv (house) × sold/day (region), labelled as an estimate |
+| Movers d1, d7, vs 60-day | from `realm_snapshots` market value per house |
+| Cross-region heatmap | the same ruleset and faction in the other region |
+
+### Work packages
+
+Each package is TDD, passes the gate, is one commit and is deployed before the next starts.
+
+- **WP-H1 Routing and house context.** House layout route `src/routes/$region/$ruleset/$faction.tsx` (param validation, house status, context bar with a house switcher, stale banner); move every page under it unchanged, still on region data; chooser at `/` and `/$region`; 301s from old URLs; one localStorage store for region, ruleset and faction; palette, region nav, `ItemLink` and every `to`/`from` path; saved items with the house; drop `contextSearch`, `retainSearchParams` and the `realm`/`faction` search params (also from the edge cache's known params); sitemap and `llms.txt` per house; `seo.ts` breadcrumbs.
+- **WP-H2 Item page.** `getItem`/`getItemHistory` per house: TSM current and history from `realm_snapshots`, live price and quantity from `ah_items`/`ah_daily`, region sales labelled. Migration `0004` with an item index on `realm_snapshots` and `INDEXED BY` pins in `plan.test.ts`. Houses table highlights the current house; the region strip becomes the same house in the other region. Remove `RealmPrices` and the realm query paths.
+- **WP-H3 Items list and search.** `listItems` per house: sort by market value, historical, lowest buyout, quantity listed, plus region sales columns labelled. Search ranking moves off region sales onto house data.
+- **WP-H4 Market page.** Hottest, movers, rising and the market map per house, with the metric map above. Sections that need history show their wait state until enough days exist.
+- **WP-H5 Heatmaps.** Momentum, daily change and the cross-region table per house.
+- **WP-H6 Freshness, realms page and docs.** House-scoped status and stale thresholds (TSM daily, Blizzard hourly), the realms page as the house overview, `db:synth` for `realm_snapshots` and `ah_daily`, About, privacy, `HOW-IT-WORKS.md`, `CONTEXT.md`, agent docs.
